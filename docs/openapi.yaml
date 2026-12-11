@@ -1,0 +1,305 @@
+openapi: 3.1.0
+info:
+  title: Editor UML — API de Autenticación y Persistencia
+  version: 1.1.0
+  description: >
+    Contrato REST de cuentas de usuario, sesiones opacas por cookie HttpOnly y
+    persistencia de diagramas UML (Casos de Uso y Despliegue, schemaVersion: 1) en MongoDB.
+servers:
+  - url: http://127.0.0.1:3000
+    description: Servidor local de desarrollo
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: uml_sid
+  schemas:
+    User:
+      type: object
+      required: [id, email, createdAt]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        createdAt:
+          type: string
+          format: date-time
+    DiagramSummary:
+      type: object
+      required: [id, title, diagramType, revision, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        diagramType:
+          type: string
+          enum: [use-case, deployment]
+        revision:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DiagramFull:
+      allOf:
+        - $ref: '#/components/schemas/DiagramSummary'
+        - type: object
+          required: [document]
+          properties:
+            document:
+              type: object
+              description: Documento UML plano conforme a schemaVersion 1 (model + view).
+    ErrorResponse:
+      type: object
+      required: [error, code]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+        details:
+          type: array
+          items:
+            type: string
+
+paths:
+  /api/auth/register:
+    post:
+      summary: Registrar cuenta nueva
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+      responses:
+        '201':
+          description: Cuenta creada y sesión iniciada mediante cookie HttpOnly
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          description: Correo o contraseña inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Correo ya registrado
+        '429':
+          description: Demasiados intentos
+        '503':
+          description: Cola criptográfica ocupada (AUTH_BUSY)
+
+  /api/auth/login:
+    post:
+      summary: Iniciar sesión
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Sesión iniciada mediante cookie HttpOnly
+        '400':
+          description: Formato inválido
+        '401':
+          description: Credenciales inválidas
+        '429':
+          description: Demasiados intentos
+        '503':
+          description: Cola criptográfica ocupada (AUTH_BUSY)
+
+  /api/auth/logout:
+    post:
+      summary: Cerrar y revocar la sesión actual
+      responses:
+        '200':
+          description: Sesión revocada
+
+  /api/auth/me:
+    get:
+      summary: Consultar estado de la sesión actual
+      responses:
+        '200':
+          description: Estado autenticado o invitado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authenticated, user]
+                properties:
+                  authenticated:
+                    type: boolean
+                  user:
+                    nullable: true
+                    $ref: '#/components/schemas/User'
+
+  /api/diagrams:
+    get:
+      summary: Listar metadatos de los diagramas del usuario autenticado
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Listado ordenado por updatedAt descendente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  diagrams:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DiagramSummary'
+        '401':
+          description: No autenticado
+    post:
+      summary: Guardar un nuevo diagrama UML
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: X-Expected-User-Id
+          in: header
+          required: false
+          schema:
+            type: string
+          description: Identificador de usuario esperado por el cliente para impedir transferencias accidentales entre cuentas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [document]
+              properties:
+                title:
+                  type: string
+                  maxLength: 160
+                document:
+                  type: object
+      responses:
+        '201':
+          description: Diagrama creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  diagram:
+                    $ref: '#/components/schemas/DiagramFull'
+        '401':
+          description: No autenticado
+        '409':
+          description: La sesión activa corresponde a otra cuenta (SESSION_USER_MISMATCH)
+        '413':
+          description: Supera 2 MiB
+        '422':
+          description: Documento UML inválido
+
+  /api/diagrams/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Recuperar un diagrama propio completo
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Diagrama completo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  diagram:
+                    $ref: '#/components/schemas/DiagramFull'
+        '400':
+          description: Identificador inválido
+        '401':
+          description: No autenticado
+        '404':
+          description: No encontrado o pertenece a otra cuenta
+    put:
+      summary: Actualizar un diagrama propio existente
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [document, expectedRevision]
+              properties:
+                title:
+                  type: string
+                document:
+                  type: object
+                expectedRevision:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Diagrama actualizado
+        '400':
+          description: Identificador, cuerpo o expectedRevision inválido/ausente
+        '401':
+          description: No autenticado
+        '404':
+          description: No encontrado o pertenece a otra cuenta
+        '409':
+          description: Conflicto de revisión concurrente
+        '413':
+          description: Supera 2 MiB
+        '422':
+          description: Documento UML inválido
+    delete:
+      summary: Eliminar un diagrama propio
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Eliminado
+        '400':
+          description: Identificador inválido
+        '401':
+          description: No autenticado
+        '404':
+          description: No encontrado o pertenece a otra cuenta

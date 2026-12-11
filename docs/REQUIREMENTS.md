@@ -58,6 +58,16 @@
 | **RF-IO-02** | **Importación y validación estricta de JSON** | `[DECISIÓN PROYECTO]` | Al abrir un archivo `.json`, valida tamaño, sintaxis JSON, versión de esquema, tipos permitidos para el `diagramType`, unicidad de IDs, existencia de `sourceId`/`targetId`/`parentId`, validez de `extensionLocation` en `Extend` y ausencia de ciclos antes de reemplazar el diagrama activo. Si el archivo es corrupto o inválido, rechaza la carga sin alterar el documento en memoria e informa el error. |
 | **RF-IO-03** | **Exportación gráfica PNG limpia** | `[DECISIÓN PROYECTO]` | Genera una imagen `.png` del diagrama excluyendo resaltados de selección, manejadores de redimensionamiento, rejillas de ayuda o cursores de edición (`GEMINI.md` §9). |
 
+### 3.4 Autenticación, Sesiones y Persistencia en MongoDB (`RF-AUTH-*`, `RF-PERSIST-*` — `UML-08`)
+
+| ID | Requisito | Clasificación | Criterio de aceptación verificable |
+| --- | --- | --- | --- |
+| **RF-AUTH-01** | **Registro e inicio de sesión por correo y contraseña** | `[DP-06 / DP-08]` | `POST /api/auth/register` y `POST /api/auth/login` validan correo normalizado y contraseña (`8..128`), rechazan duplicados (`409`) y credenciales inválidas (`401`), y almacenan hash `scrypt` con salt individual. |
+| **RF-AUTH-02** | **Sesiones opacas revocables mediante cookies `HttpOnly`** | `[DP-10]` | Emite tokens aleatorios almacenando únicamente su hash SHA-256 en MongoDB, verifica expiración en cada solicitud, restaura sesión en `GET /api/auth/me` y revoca en `POST /api/auth/logout`. |
+| **RF-PERSIST-01** | **CRUD de diagramas propios en MongoDB** | `[DP-06 / DP-08 / DP-11]` | Usuario autenticado puede crear (`POST /api/diagrams`), listar metadatos (`GET /api/diagrams`), abrir (`GET /api/diagrams/:id`), actualizar sin duplicar con control de revisión (`PUT /api/diagrams/:id`) y eliminar (`DELETE /api/diagrams/:id`) preservando `schemaVersion: 1`. |
+| **RF-PERSIST-02** | **Aislamiento estricto entre usuarios (anti-IDOR/BOLA)** | `[DP-06]` | `ownerId` se determina solo desde la sesión; toda operación filtra por `{ _id, ownerId }` y devuelve `404` ante intentos de acceso cruzado. |
+| **RF-PERSIST-03** | **Integración con editor invitado y estado sucio** | `[DP-07 / DP-11]` | El editor funciona sin sesión como invitado; al autenticar, diferencia guardar nuevo, actualizar y descargar JSON, limpia el estado privado al cerrar sesión y conserva el documento activo ante fallos HTTP. |
+
 ---
 
 ## 4. Requisitos No Funcionales Prioritarios (`RNF-*`)
@@ -98,3 +108,5 @@ Esta matriz vincula cada requisito con el módulo de la arquitectura conceptual 
 | **RF-DEP-01..03** | `js/uml/deployment/DeploymentCatalog.js`, `js/uml/deployment/DeploymentValidator.js`, `js/uml/deployment/DeploymentRenderers.js` | UML-03, UML-05 | `PA-CMN-01`, `PA-DEP-01..06`, `ESC-DEP-V01..V04`, `ESC-DEP-I01..I03`. |
 | **RF-IO-01..03** | `js/io/JsonSerializer.js`, `js/io/SchemaValidator.js`, `js/io/PngExporter.js` | UML-06 | Pruebas unitarias de ida y vuelta JSON (`serialize -> parse/validate`), rechazo de JSON corrupto y exportación PNG sin guías. |
 | **RNF-01..07** | Transversal a toda la arquitectura (`css/`, `js/core/`, `js/canvas/`, `js/uml/`, `js/ui/`, `js/io/`) | UML-01 a UML-07 | Revisión de aislamiento modular, pruebas negativas de integridad, validación HTML/WCAG y sanitización XSS. |
+| **RF-AUTH-01..02** | `server/auth/password.js`, `server/auth/authService.js`, `server/auth/rateLimit.js`, `server/app.js` | UML-08 | `tests/server-auth.test.js` (`AUTH-01`–`AUTH-03`). |
+| **RF-PERSIST-01..03** | `server/diagrams/diagramService.js`, `server/db/mongoClient.js`, `js/io/ApiClient.js`, `js/ui/CloudSessionController.js`, `js/main.js` | UML-08 | `tests/server-diagrams-security.test.js` (`PERSIST-01`, `SEC-01`), `tests/server-persistence-restart.test.js` (`PERSIST-02`), `tests/frontend-cloud-integration.test.js` (`FE-CLOUD-01`–`.2`). |

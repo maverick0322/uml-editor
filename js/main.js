@@ -21,6 +21,11 @@ import {
   buildSafePngFilename,
   exportDiagramToPngBlob
 } from './io/PngExporter.js';
+import { createApiClient } from './io/ApiClient.js';
+import { createCloudSessionController } from './ui/CloudSessionController.js';
+import { readDiagramIdFromUrl, syncDiagramIdInUrl } from './ui/UrlDiagramState.js';
+import { createUmlIcon } from './ui/UmlIcons.js';
+import { bindWorkspaceChrome } from './ui/WorkspaceChromeController.js';
 
 export const ACCESSIBLE_PAN_STEP_PX = 80;
 
@@ -292,7 +297,14 @@ function renderElementsPalette(listElement, descriptorsMap, editor) {
     btn.title = `Seleccionar herramienta "${descriptor.label}" y hacer clic en el lienzo para insertar`;
 
     const labelSpan = document.createElement('span');
-    labelSpan.textContent = descriptor.label;
+    labelSpan.className = 'palette-button-label';
+    const icon = createUmlIcon(descriptor.type, { doc: document, className: 'ui-icon ui-icon-sm' });
+    if (icon) {
+      labelSpan.appendChild(icon);
+    }
+    const textSpan = document.createElement('span');
+    textSpan.textContent = descriptor.label;
+    labelSpan.appendChild(textSpan);
 
     const tagSpan = document.createElement('span');
     tagSpan.className = 'palette-tag';
@@ -336,7 +348,14 @@ function renderRelationshipsPalette(listElement, descriptorsMap, editor) {
     btn.title = `Seleccionar relación "${descriptor.label}" y elegir origen y destino en el lienzo`;
 
     const labelSpan = document.createElement('span');
-    labelSpan.textContent = descriptor.label;
+    labelSpan.className = 'palette-button-label';
+    const icon = createUmlIcon(descriptor.type, { doc: document, className: 'ui-icon ui-icon-sm' });
+    if (icon) {
+      labelSpan.appendChild(icon);
+    }
+    const textSpan = document.createElement('span');
+    textSpan.textContent = descriptor.label;
+    labelSpan.appendChild(textSpan);
 
     const tagSpan = document.createElement('span');
     tagSpan.className = 'palette-tag';
@@ -791,6 +810,13 @@ function initApp() {
   const statusDiagramType = document.getElementById('status-diagram-type');
   const statusActiveTool = document.getElementById('status-active-tool');
   const statusModelCounts = document.getElementById('status-model-counts');
+  const statusContextHint = document.getElementById('status-context-hint');
+  const selectedEntityHeader = document.getElementById('selected-entity-header');
+  const documentSummaryEmpty = document.getElementById('document-summary-empty');
+  const documentSummaryList = document.getElementById('document-summary-list');
+  const structureOutlineList = document.getElementById('structure-outline-list');
+  const validationTabBadge = document.getElementById('validation-tab-badge');
+  const validationOkState = document.getElementById('validation-ok-state');
   const canvasElement = document.getElementById('uml-canvas');
 
   const editor = new Editor();
@@ -800,6 +826,17 @@ function initApp() {
     editor,
     renderer
   });
+
+  const chrome = bindWorkspaceChrome({
+    doc: document,
+    onResizeCanvas: () => {
+      if (typeof renderer.resize === 'function') {
+        renderer.resize();
+      }
+      renderer.requestRender();
+    }
+  });
+  let lastToastKey = '';
 
   const geometryController = bindElementGeometryControls({ doc: document, editor });
 
@@ -816,6 +853,14 @@ function initApp() {
           ? 'status-pill status-pill-info'
           : 'status-pill';
 
+    const nextToastKey = `${feedback.level}:${feedback.message}`;
+    if (feedback.message && nextToastKey !== lastToastKey) {
+      if (lastToastKey !== '') {
+        chrome.showToast(feedback.level, feedback.message);
+      }
+      lastToastKey = nextToastKey;
+    }
+
     if (feedback.level === 'error') {
       propertiesErrorAlert.textContent = feedback.message;
       propertiesErrorAlert.hidden = false;
@@ -826,11 +871,20 @@ function initApp() {
 
     const activeTool = editor.getActiveTool();
     if (activeTool.mode === 'insert-element') {
-      statusActiveTool.textContent = `Insertar ${activeTool.elementType} (clic en lienzo)`;
+      statusActiveTool.textContent = `Insertar ${activeTool.elementType}`;
+      if (statusContextHint) {
+        statusContextHint.textContent = 'Clic en el lienzo para insertar · Esc para cancelar';
+      }
     } else if (activeTool.mode === 'create-relationship') {
-      statusActiveTool.textContent = `Conectar ${activeTool.relationshipType} (origen → destino)`;
+      statusActiveTool.textContent = `Conectar ${activeTool.relationshipType}`;
+      if (statusContextHint) {
+        statusContextHint.textContent = 'Selecciona origen y destino · Esc para cancelar';
+      }
     } else {
-      statusActiveTool.textContent = 'Selección y manipulación';
+      statusActiveTool.textContent = 'Seleccionar';
+      if (statusContextHint) {
+        statusContextHint.textContent = 'Esc para cancelar · Supr para eliminar';
+      }
     }
 
     const isSelectActive = activeTool.mode === 'select';
@@ -1005,9 +1059,19 @@ function initApp() {
   function syncModelWarningsPanel() {
     const warnings = editor.getModelWarnings();
     modelWarningsList.replaceChildren();
+    if (validationTabBadge) {
+      validationTabBadge.textContent = String(warnings ? warnings.length : 0);
+      validationTabBadge.hidden = !warnings || warnings.length === 0;
+    }
     if (!warnings || warnings.length === 0) {
       modelWarningsSection.hidden = true;
+      if (validationOkState) {
+        validationOkState.hidden = false;
+      }
       return;
+    }
+    if (validationOkState) {
+      validationOkState.hidden = true;
     }
     for (const warn of warnings) {
       const li = document.createElement('li');
@@ -1015,6 +1079,101 @@ function initApp() {
       modelWarningsList.appendChild(li);
     }
     modelWarningsSection.hidden = false;
+  }
+
+  function renderStructureOutline(diagramModel, selectedId) {
+    if (!structureOutlineList) {
+      return;
+    }
+    structureOutlineList.replaceChildren();
+    const elements = diagramModel.getElementsInDrawOrder().map((entry) => entry.element);
+    const relationships = diagramModel.getRelationships().map((entry) => entry.relationship);
+
+    for (const el of elements) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = [
+        'outline-item-btn',
+        el.id === selectedId ? 'outline-item-selected' : '',
+        el.parentId ? 'outline-item-child' : ''
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const icon = createUmlIcon(el.type, { doc: document, className: 'ui-icon ui-icon-sm' });
+      if (icon) {
+        btn.appendChild(icon);
+      }
+      const txt = document.createElement('span');
+      txt.textContent = `[${el.type}] ${el.name || el.id}`;
+      btn.appendChild(txt);
+      btn.addEventListener('click', () => editor.setSelectedEntity(el.id));
+      li.appendChild(btn);
+      structureOutlineList.appendChild(li);
+    }
+
+    for (const rel of relationships) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `outline-item-btn${rel.id === selectedId ? ' outline-item-selected' : ''}`;
+      const icon = createUmlIcon(rel.type, { doc: document, className: 'ui-icon ui-icon-sm' });
+      if (icon) {
+        btn.appendChild(icon);
+      }
+      const txt = document.createElement('span');
+      txt.textContent = `${rel.type}: ${rel.sourceId} → ${rel.targetId}`;
+      btn.appendChild(txt);
+      btn.addEventListener('click', () => editor.setSelectedEntity(rel.id));
+      li.appendChild(btn);
+      structureOutlineList.appendChild(li);
+    }
+  }
+
+  function renderSelectedEntityHeader(selectedElement, selectedRelationship) {
+    if (!selectedEntityHeader) {
+      return;
+    }
+    selectedEntityHeader.replaceChildren();
+    const target = selectedElement || selectedRelationship;
+    if (!target) {
+      selectedEntityHeader.hidden = true;
+      return;
+    }
+    const icon = createUmlIcon(target.type, { doc: document, className: 'ui-icon' });
+    if (icon) {
+      selectedEntityHeader.appendChild(icon);
+    }
+    const metaWrap = document.createElement('div');
+    metaWrap.className = 'selected-entity-meta';
+    const typeSpan = document.createElement('span');
+    typeSpan.className = 'selected-entity-type';
+    typeSpan.textContent = target.type;
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'selected-entity-name';
+    nameSpan.textContent = selectedElement
+      ? selectedElement.name || selectedElement.id
+      : `${selectedRelationship.sourceId} → ${selectedRelationship.targetId}`;
+    metaWrap.appendChild(typeSpan);
+    metaWrap.appendChild(nameSpan);
+    selectedEntityHeader.appendChild(metaWrap);
+    selectedEntityHeader.hidden = false;
+  }
+
+  function renderEmptyDocumentSummary(metadata, counts) {
+    if (!documentSummaryEmpty || !documentSummaryList) {
+      return;
+    }
+    documentSummaryList.replaceChildren();
+    appendDefinitionItem(documentSummaryList, 'Nombre', metadata.name);
+    appendDefinitionItem(
+      documentSummaryList,
+      'Tipo UML',
+      metadata.diagramType === 'deployment' ? 'Despliegue' : 'Casos de Uso'
+    );
+    appendDefinitionItem(documentSummaryList, 'Elementos', String(counts.elementsCount));
+    appendDefinitionItem(documentSummaryList, 'Relaciones', String(counts.relationshipsCount));
+    appendDefinitionItem(documentSummaryList, 'Estado', editor.getStatusFeedback().message);
   }
 
   function syncUserInterface() {
@@ -1027,11 +1186,18 @@ function initApp() {
     modeSelect.value = metadata.diagramType;
     canvasTitle.textContent = metadata.name;
     canvasSubtitle.textContent = ` · [${catalog.displayName}]`;
+    if (statusDiagramType) {
+      statusDiagramType.textContent = catalog.displayName;
+    }
+    if (statusModelCounts) {
+      statusModelCounts.textContent = `${counts.elementsCount} elementos · ${counts.relationshipsCount} relaciones`;
+    }
 
     renderElementsPalette(paletteElementsList, catalog.elements, editor);
     renderRelationshipsPalette(paletteRelationshipsList, catalog.relationships, editor);
 
     populateAccessibleEntitySelector(accessibleEntitySelect, diagramModel, selectedId);
+    renderStructureOutline(diagramModel, selectedId);
     syncRelationshipCreatorControls();
     syncExtendConfirmationPanel();
     syncModelWarningsPanel();
@@ -1040,22 +1206,49 @@ function initApp() {
 
     const btnUndo = document.getElementById('btn-undo');
     const btnRedo = document.getElementById('btn-redo');
+    const menuBtnUndo = document.getElementById('menu-btn-undo');
+    const menuBtnRedo = document.getElementById('menu-btn-redo');
+    const menuBtnDelete = document.getElementById('menu-btn-delete');
     const zoomIndicator = document.getElementById('zoom-level-indicator');
+    const statusZoom = document.getElementById('status-zoom');
     if (btnUndo) {
       btnUndo.disabled = !editor.canUndo();
     }
     if (btnRedo) {
       btnRedo.disabled = !editor.canRedo();
     }
-    if (zoomIndicator) {
+    if (menuBtnUndo) {
+      menuBtnUndo.disabled = !editor.canUndo();
+    }
+    if (menuBtnRedo) {
+      menuBtnRedo.disabled = !editor.canRedo();
+    }
+    if (menuBtnDelete) {
+      menuBtnDelete.disabled = !selectedId;
+    }
+    if (zoomIndicator || statusZoom) {
       const { zoom } = editor.getViewport().getState();
-      zoomIndicator.textContent = `${Math.round(zoom * 100)}%`;
+      const zoomText = `${Math.round(zoom * 100)}%`;
+      if (zoomIndicator) {
+        zoomIndicator.textContent = zoomText;
+      }
+      if (statusZoom) {
+        statusZoom.textContent = zoomText;
+      }
     }
 
     const selectedElement = selectedId ? diagramModel.getElementById(selectedId) : null;
     const selectedRelationship = selectedId
       ? diagramModel.getRelationshipById(selectedId)
       : null;
+
+    renderSelectedEntityHeader(selectedElement, selectedRelationship);
+    if (documentSummaryEmpty) {
+      documentSummaryEmpty.hidden = Boolean(selectedElement || selectedRelationship);
+      if (!selectedElement && !selectedRelationship) {
+        renderEmptyDocumentSummary(metadata, counts);
+      }
+    }
 
     if (selectedElement) {
       elementEditorSection.hidden = false;
@@ -1089,19 +1282,131 @@ function initApp() {
     renderer.requestRender();
   }
 
-  modeSelect.addEventListener('change', (event) => {
-    editor.loadSampleDiagram(event.target.value);
+  const requestedDiagramId =
+    typeof window !== 'undefined' ? readDiagramIdFromUrl(window.location.href) : null;
+  let urlSyncEnabled = false;
+
+  const apiClient = createApiClient();
+  const confirmDialog = createConfirmDialogController({ doc: document });
+  let syncCloudUi = () => {};
+  const cloudController = createCloudSessionController({
+    editor,
+    apiClient,
+    onStateChange: () => {
+      syncCloudUi();
+      if (urlSyncEnabled) {
+        const active = cloudController.getState().activeCloudDiagram;
+        syncDiagramIdInUrl(active ? active.id : null);
+      }
+    }
   });
 
-  btnNew.addEventListener('click', () => {
+  function confirmDiscardUnsaved(actionLabel) {
+    const state = cloudController.getState();
+    if (!state.isDirty) {
+      return true;
+    }
+    return confirmDialog.requestConfirmation({
+      title: 'Cambios sin guardar',
+      message: `Hay cambios sin guardar en el diagrama actual. ¿Deseas continuar con "${actionLabel}" y descartarlos?`,
+      confirmLabel: 'Descartar cambios',
+      cancelLabel: 'Seguir editando',
+      tone: 'danger'
+    });
+  }
+
+  function confirmDeleteDiagram(title) {
+    return confirmDialog.requestConfirmation({
+      title: 'Eliminar diagrama',
+      message: `¿Eliminar permanentemente el diagrama "${title}"? Esta acción no se puede deshacer.`,
+      confirmLabel: 'Eliminar',
+      cancelLabel: 'Cancelar',
+      tone: 'danger'
+    });
+  }
+
+  modeSelect.addEventListener('change', async (event) => {
+    const nextMode = event.target.value;
+    if (!(await confirmDiscardUnsaved('cambiar de modo'))) {
+      modeSelect.value = editor.getDiagramType();
+      return;
+    }
+    editor.loadSampleDiagram(nextMode);
+    cloudController.detachCloudDocument();
+  });
+
+  btnNew.addEventListener('click', async () => {
+    if (!(await confirmDiscardUnsaved('crear diagrama vacío'))) {
+      return;
+    }
     editor.createNewEmptyDiagram(editor.getDiagramType());
+    cloudController.detachCloudDocument();
   });
 
-  btnRestoreDemo.addEventListener('click', () => {
+  btnRestoreDemo.addEventListener('click', async () => {
+    if (!(await confirmDiscardUnsaved('cargar ejemplo'))) {
+      return;
+    }
     editor.loadSampleDiagram(editor.getDiagramType());
+    cloudController.detachCloudDocument();
   });
 
-  bindToolbarControls({ doc: document, editor, canvasElement });
+  bindToolbarControls({
+    doc: document,
+    editor,
+    canvasElement,
+    onBeforeOpenLocalJson: () => confirmDiscardUnsaved('abrir archivo JSON local'),
+    onAfterOpenLocalJson: () => cloudController.detachCloudDocument()
+  });
+
+  // Delegación de acciones de menú Editar/Ver hacia controles existentes sin duplicar lógica
+  const menuDelegates = [
+    ['menu-btn-undo', () => editor.undo()],
+    ['menu-btn-redo', () => editor.redo()],
+    ['menu-btn-delete', () => editor.deleteSelectedEntity()],
+    ['menu-btn-zoom-in', () => document.getElementById('btn-zoom-in')?.click()],
+    ['menu-btn-zoom-out', () => document.getElementById('btn-zoom-out')?.click()],
+    ['menu-btn-zoom-reset', () => document.getElementById('btn-zoom-reset')?.click()],
+    ['menu-btn-zoom-fit', () => document.getElementById('btn-zoom-fit')?.click()],
+    [
+      'menu-btn-toggle-palette',
+      () => {
+        const ws = document.querySelector('.app-workspace');
+        chrome.setPaletteCollapsed(!ws?.classList.contains('workspace-palette-collapsed'));
+      }
+    ],
+    [
+      'menu-btn-toggle-inspector',
+      () => {
+        const ws = document.querySelector('.app-workspace');
+        chrome.setInspectorCollapsed(!ws?.classList.contains('workspace-inspector-collapsed'));
+      }
+    ]
+  ];
+  for (const [id, handler] of menuDelegates) {
+    document.getElementById(id)?.addEventListener('click', handler);
+  }
+
+  const cloudUiBinding = bindCloudControls({
+    doc: document,
+    editor,
+    cloudController,
+    confirmDiscard: confirmDiscardUnsaved,
+    confirmDelete: confirmDeleteDiagram
+  });
+  syncCloudUi = cloudUiBinding.syncCloudUi;
+  syncCloudUi();
+
+  restoreInitialSessionAndDiagram({
+    cloudController,
+    requestedDiagramId,
+    editor,
+    onSyncUrl: (id) => syncDiagramIdInUrl(id)
+  }).finally(() => {
+    urlSyncEnabled = true;
+    const active = cloudController.getState().activeCloudDiagram;
+    syncDiagramIdInUrl(active ? active.id : null);
+  });
 
   btnToolSelect.addEventListener('click', () => {
     editor.resetToolToSelect();
@@ -1212,7 +1517,9 @@ export function bindToolbarControls({
   doc = document,
   editor,
   canvasElement,
-  triggerDownload = null
+  triggerDownload = null,
+  onBeforeOpenLocalJson = () => true,
+  onAfterOpenLocalJson = () => {}
 }) {
   const btnUndo = doc.getElementById('btn-undo');
   const btnRedo = doc.getElementById('btn-redo');
@@ -1304,7 +1611,10 @@ export function bindToolbarControls({
   }
 
   if (btnOpenJson && jsonFileInput) {
-    btnOpenJson.addEventListener('click', () => {
+    btnOpenJson.addEventListener('click', async () => {
+      if (!(await onBeforeOpenLocalJson())) {
+        return;
+      }
       jsonFileInput.value = '';
       jsonFileInput.click();
     });
@@ -1328,7 +1638,10 @@ export function bindToolbarControls({
           editor.reportFeedback('error', `Error al abrir JSON: ${parsed.errors[0]}`);
           return;
         }
-        editor.loadDocument(parsed.document);
+        const loaded = editor.loadDocument(parsed.document);
+        if (loaded.isValid) {
+          onAfterOpenLocalJson();
+        }
       } catch (error) {
         editor.reportFeedback(
           'error',
@@ -1354,6 +1667,599 @@ export function bindToolbarControls({
       }
     });
   }
+}
+
+/**
+ * Controlador accesible del diálogo nativo `<dialog id="confirm-action-dialog">`.
+ * Sustituye los avisos modales nativos del navegador conservando teclado (`Escape`, `Tab`), gestión de foco y texto seguro.
+ *
+ * @param {{ doc?: Document }} [options]
+ */
+export function createConfirmDialogController({ doc = document } = {}) {
+  const dialog = doc.getElementById('confirm-action-dialog');
+  const titleEl = doc.getElementById('confirm-dialog-title');
+  const messageEl = doc.getElementById('confirm-dialog-message');
+  const btnClose = doc.getElementById('btn-close-confirm-dialog');
+  const btnCancel = doc.getElementById('btn-cancel-confirm-dialog');
+  const btnAccept = doc.getElementById('btn-accept-confirm-dialog');
+
+  let pendingResolve = null;
+  let previouslyFocused = null;
+
+  function finish(result) {
+    const resolve = pendingResolve;
+    pendingResolve = null;
+    if (dialog && dialog.open && typeof dialog.close === 'function') {
+      dialog.close();
+    }
+    if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+      previouslyFocused.focus();
+    }
+    previouslyFocused = null;
+    if (resolve) {
+      resolve(result);
+    }
+  }
+
+  if (btnAccept) {
+    btnAccept.addEventListener('click', () => finish(true));
+  }
+  if (btnCancel) {
+    btnCancel.addEventListener('click', () => finish(false));
+  }
+  if (btnClose) {
+    btnClose.addEventListener('click', () => finish(false));
+  }
+  if (dialog) {
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      finish(false);
+    });
+  }
+
+  function requestConfirmation({
+    title = 'Confirmar acción',
+    message = '',
+    confirmLabel = 'Confirmar',
+    cancelLabel = 'Cancelar',
+    tone = 'primary'
+  } = {}) {
+    if (!dialog || typeof dialog.showModal !== 'function') {
+      return Promise.resolve(true);
+    }
+    if (pendingResolve) {
+      finish(false);
+    }
+
+    previouslyFocused = doc.activeElement || null;
+    if (titleEl) {
+      titleEl.textContent = title;
+    }
+    if (messageEl) {
+      messageEl.textContent = message;
+    }
+    if (btnCancel) {
+      btnCancel.textContent = cancelLabel;
+    }
+    if (btnAccept) {
+      btnAccept.textContent = confirmLabel;
+      btnAccept.classList.toggle('btn-danger', tone === 'danger');
+      btnAccept.classList.toggle('btn-primary', tone !== 'danger');
+    }
+
+    return new Promise((resolve) => {
+      pendingResolve = resolve;
+      dialog.showModal();
+      if (btnCancel && typeof btnCancel.focus === 'function') {
+        btnCancel.focus();
+      }
+    });
+  }
+
+  return { requestConfirmation };
+}
+
+/**
+ * Restaura primero la sesión vigente y, si existe `?diagram=ID` en la URL, intenta recuperar
+ * la última versión persistida del diagrama sin perder un estado seguro ante errores.
+ */
+export async function restoreInitialSessionAndDiagram({
+  cloudController,
+  requestedDiagramId,
+  editor,
+  onSyncUrl = () => {}
+}) {
+  const user = await cloudController.restoreSession();
+  if (!requestedDiagramId) {
+    return null;
+  }
+
+  if (!user) {
+    onSyncUrl(null);
+    editor.reportFeedback(
+      'info',
+      'Inicia sesión para abrir el diagrama solicitado desde el enlace.'
+    );
+    return null;
+  }
+
+  try {
+    return await cloudController.openCloudDiagram(requestedDiagramId);
+  } catch {
+    onSyncUrl(null);
+    return null;
+  }
+}
+
+/**
+ * Conecta los controles de cuenta, diálogos de autenticación, guardado en MongoDB
+ * y listado «Mis diagramas» (UML-08).
+ */
+export function bindCloudControls({
+  doc = document,
+  editor,
+  cloudController,
+  confirmDiscard = () => true,
+  confirmDelete = () => Promise.resolve(true)
+}) {
+  const modeSelect = doc.getElementById('diagram-mode-select');
+  const btnNew = doc.getElementById('btn-new');
+  const btnRestoreDemo = doc.getElementById('btn-restore-demo');
+  const btnOpenJson = doc.getElementById('btn-open-json');
+  const accountBadge = doc.getElementById('account-status-badge');
+  const accountMenuWrapper = doc.getElementById('account-menu-wrapper');
+  const accountAvatarInitial = doc.getElementById('account-avatar-initial');
+  const docPersistenceBadge = doc.getElementById('document-persistence-badge');
+  const btnOpenAuth = doc.getElementById('btn-open-auth');
+  const btnOpenRegister = doc.getElementById('btn-open-register');
+  const btnSaveCloud = doc.getElementById('btn-save-cloud');
+  const btnSaveCloudAsNew = doc.getElementById('btn-save-cloud-as-new');
+  const btnMyDiagrams = doc.getElementById('btn-my-diagrams');
+  const btnLogout = doc.getElementById('btn-logout');
+
+  const authDialog = doc.getElementById('auth-dialog');
+  const authDialogTitle = doc.getElementById('auth-dialog-title');
+  const authDialogSubtitle = doc.getElementById('auth-dialog-subtitle');
+  const tabAuthLogin = doc.getElementById('tab-auth-login');
+  const tabAuthRegister = doc.getElementById('tab-auth-register');
+  const authError = doc.getElementById('auth-dialog-error');
+  const authForm = doc.getElementById('auth-dialog-form');
+  const authEmailInput = doc.getElementById('auth-email-input');
+  const authPasswordInput = doc.getElementById('auth-password-input');
+  const authPasswordHint = doc.getElementById('auth-password-hint');
+  const btnSubmitAuth = doc.getElementById('btn-submit-auth');
+  const btnCloseAuthDialog = doc.getElementById('btn-close-auth-dialog');
+  const btnCancelAuth = doc.getElementById('btn-cancel-auth');
+
+  const saveDialog = doc.getElementById('save-cloud-dialog');
+  const saveModeNote = doc.getElementById('save-cloud-mode-note');
+  const saveError = doc.getElementById('save-cloud-error');
+  const saveForm = doc.getElementById('save-cloud-form');
+  const saveTitleInput = doc.getElementById('save-cloud-title-input');
+  const btnSubmitSaveCloud = doc.getElementById('btn-submit-save-cloud');
+  const btnCloseSaveDialog = doc.getElementById('btn-close-save-cloud-dialog');
+  const btnCancelSaveDialog = doc.getElementById('btn-cancel-save-cloud');
+
+  const myDiagramsDialog = doc.getElementById('my-diagrams-dialog');
+  const myDiagramsError = doc.getElementById('my-diagrams-error');
+  const myDiagramsLoading = doc.getElementById('my-diagrams-loading');
+  const myDiagramsEmpty = doc.getElementById('my-diagrams-empty');
+  const myDiagramsTbody = doc.getElementById('my-diagrams-tbody');
+  const myDiagramsCount = doc.getElementById('my-diagrams-count');
+  const btnNewFromMyDiagrams = doc.getElementById('btn-new-from-my-diagrams');
+  const btnRefreshMyDiagrams = doc.getElementById('btn-refresh-my-diagrams');
+  const btnCloseMyDiagrams = doc.getElementById('btn-close-my-diagrams');
+  const btnDoneMyDiagrams = doc.getElementById('btn-done-my-diagrams');
+
+  let authMode = 'login';
+  let saveAsNewMode = false;
+
+  function setAuthMode(mode) {
+    authMode = mode === 'register' ? 'register' : 'login';
+    if (authDialogTitle) {
+      authDialogTitle.textContent = authMode === 'register' ? 'Crear cuenta' : 'Iniciar sesión';
+    }
+    if (authDialogSubtitle) {
+      authDialogSubtitle.textContent =
+        authMode === 'register'
+          ? 'Regístrate con tu correo y una contraseña segura para guardar tus diagramas.'
+          : 'Accede a tu cuenta para guardar y recuperar tus diagramas UML.';
+    }
+    if (btnSubmitAuth) {
+      btnSubmitAuth.textContent = authMode === 'register' ? 'Crear cuenta' : 'Iniciar sesión';
+    }
+    if (authPasswordHint) {
+      authPasswordHint.hidden = authMode !== 'register';
+    }
+    if (tabAuthLogin && tabAuthRegister) {
+      const isLogin = authMode === 'login';
+      tabAuthLogin.classList.toggle('palette-button-active', isLogin);
+      tabAuthLogin.setAttribute('aria-selected', String(isLogin));
+      tabAuthRegister.classList.toggle('palette-button-active', !isLogin);
+      tabAuthRegister.setAttribute('aria-selected', String(!isLogin));
+    }
+    if (authPasswordInput) {
+      authPasswordInput.setAttribute(
+        'autocomplete',
+        authMode === 'register' ? 'new-password' : 'current-password'
+      );
+    }
+    if (authError) {
+      authError.hidden = true;
+      authError.textContent = '';
+    }
+  }
+
+  function renderMyDiagramsRows(diagrams) {
+    if (myDiagramsCount) {
+      myDiagramsCount.textContent =
+        diagrams.length === 1 ? '1 diagrama guardado' : `${diagrams.length} diagramas guardados`;
+    }
+    if (!myDiagramsTbody) {
+      return;
+    }
+    myDiagramsTbody.replaceChildren();
+    if (myDiagramsEmpty) {
+      myDiagramsEmpty.hidden = diagrams.length > 0;
+    }
+
+    for (const item of diagrams) {
+      const tr = doc.createElement('tr');
+
+      const tdTitle = doc.createElement('td');
+      const titleWrap = doc.createElement('span');
+      titleWrap.className = 'cloud-row-title-cell';
+      const typeIcon = createUmlIcon(item.diagramType, { doc, className: 'ui-icon ui-icon-sm' });
+      if (typeIcon) {
+        titleWrap.appendChild(typeIcon);
+      }
+      const titleText = doc.createElement('span');
+      titleText.textContent = item.title;
+      titleWrap.appendChild(titleText);
+      tdTitle.appendChild(titleWrap);
+
+      const tdType = doc.createElement('td');
+      tdType.textContent = item.diagramType === 'deployment' ? 'Despliegue' : 'Casos de Uso';
+
+      const tdUpdated = doc.createElement('td');
+      tdUpdated.textContent = new Date(item.updatedAt).toLocaleString('es-ES');
+
+      const tdActions = doc.createElement('td');
+      const actionsWrap = doc.createElement('div');
+      actionsWrap.className = 'cloud-row-actions';
+
+      const btnOpen = doc.createElement('button');
+      btnOpen.type = 'button';
+      btnOpen.className = 'btn btn-primary';
+      btnOpen.textContent = 'Abrir';
+      btnOpen.addEventListener('click', async () => {
+        if (!(await confirmDiscard(`abrir "${item.title}"`))) {
+          return;
+        }
+        try {
+          await cloudController.openCloudDiagram(item.id);
+          if (myDiagramsDialog && typeof myDiagramsDialog.close === 'function') {
+            myDiagramsDialog.close();
+          }
+        } catch (error) {
+          if (myDiagramsError) {
+            myDiagramsError.textContent = error instanceof Error ? error.message : String(error);
+            myDiagramsError.hidden = false;
+          }
+        }
+      });
+
+      const btnDel = doc.createElement('button');
+      btnDel.type = 'button';
+      btnDel.className = 'btn btn-danger';
+      btnDel.textContent = 'Eliminar';
+      btnDel.addEventListener('click', async () => {
+        if (!(await confirmDelete(item.title))) {
+          return;
+        }
+        try {
+          await cloudController.deleteCloudDiagram(item.id);
+          renderMyDiagramsRows(cloudController.getState().diagramsList);
+        } catch (error) {
+          if (myDiagramsError) {
+            myDiagramsError.textContent = error instanceof Error ? error.message : String(error);
+            myDiagramsError.hidden = false;
+          }
+        }
+      });
+
+      actionsWrap.appendChild(btnOpen);
+      actionsWrap.appendChild(btnDel);
+      tdActions.appendChild(actionsWrap);
+
+      tr.appendChild(tdTitle);
+      tr.appendChild(tdType);
+      tr.appendChild(tdUpdated);
+      tr.appendChild(tdActions);
+      myDiagramsTbody.appendChild(tr);
+    }
+  }
+
+  function syncCloudUi() {
+    const state = cloudController.getState();
+    const isAuthenticated = Boolean(state.user);
+
+    if (accountBadge) {
+      if (isAuthenticated) {
+        accountBadge.textContent = state.user.email;
+        accountBadge.classList.add('account-badge-authenticated');
+      } else {
+        accountBadge.textContent = 'Invitado';
+        accountBadge.classList.remove('account-badge-authenticated');
+      }
+    }
+    if (accountMenuWrapper) {
+      accountMenuWrapper.hidden = !isAuthenticated;
+    }
+    if (accountAvatarInitial && isAuthenticated && state.user.email) {
+      accountAvatarInitial.textContent = state.user.email.slice(0, 1).toUpperCase();
+    }
+    if (docPersistenceBadge) {
+      const feedback = editor.getStatusFeedback();
+      if (!isAuthenticated || !state.activeCloudDiagram) {
+        docPersistenceBadge.textContent = state.isDirty ? 'Documento local · Sin guardar' : 'Documento local';
+        docPersistenceBadge.className = state.isDirty
+          ? 'persistence-pill persistence-pill-dirty'
+          : 'persistence-pill';
+      } else if (state.isBusy) {
+        docPersistenceBadge.textContent = 'Guardando…';
+        docPersistenceBadge.className = 'persistence-pill persistence-pill-saving';
+      } else if (feedback && feedback.level === 'error') {
+        docPersistenceBadge.textContent = 'Error de guardado';
+        docPersistenceBadge.className = 'persistence-pill persistence-pill-error';
+      } else if (state.isDirty) {
+        docPersistenceBadge.textContent = 'Cambios sin guardar';
+        docPersistenceBadge.className = 'persistence-pill persistence-pill-dirty';
+      } else {
+        docPersistenceBadge.textContent = 'Cambios guardados';
+        docPersistenceBadge.className = 'persistence-pill persistence-pill-saved';
+      }
+    }
+
+    if (btnOpenAuth) {
+      btnOpenAuth.hidden = isAuthenticated;
+    }
+    if (btnOpenRegister) {
+      btnOpenRegister.hidden = isAuthenticated;
+    }
+    if (btnSaveCloud) {
+      btnSaveCloud.hidden = !isAuthenticated;
+      btnSaveCloud.disabled = state.isBusy;
+      btnSaveCloud.textContent = state.activeCloudDiagram
+        ? 'Actualizar diagrama'
+        : 'Guardar diagrama';
+    }
+    if (btnSaveCloudAsNew) {
+      btnSaveCloudAsNew.hidden = !isAuthenticated || !state.activeCloudDiagram;
+      btnSaveCloudAsNew.disabled = state.isBusy;
+    }
+    if (btnMyDiagrams) {
+      btnMyDiagrams.hidden = !isAuthenticated;
+      btnMyDiagrams.disabled = state.isBusy;
+    }
+    if (btnLogout) {
+      btnLogout.hidden = !isAuthenticated;
+      btnLogout.disabled = state.isBusy;
+    }
+    if (btnSubmitAuth) {
+      btnSubmitAuth.disabled = state.isBusy;
+    }
+    if (btnSubmitSaveCloud) {
+      btnSubmitSaveCloud.disabled = state.isBusy;
+    }
+    if (btnRefreshMyDiagrams) {
+      btnRefreshMyDiagrams.disabled = state.isBusy;
+    }
+    if (modeSelect) {
+      modeSelect.disabled = state.isBusy;
+    }
+    if (btnNew) {
+      btnNew.disabled = state.isBusy;
+    }
+    if (btnRestoreDemo) {
+      btnRestoreDemo.disabled = state.isBusy;
+    }
+    if (btnOpenJson) {
+      btnOpenJson.disabled = state.isBusy;
+    }
+    if (!isAuthenticated && myDiagramsTbody) {
+      myDiagramsTbody.replaceChildren();
+    }
+  }
+
+  if (btnOpenAuth && authDialog) {
+    btnOpenAuth.addEventListener('click', () => {
+      setAuthMode('login');
+      if (authPasswordInput) {
+        authPasswordInput.value = '';
+      }
+      if (typeof authDialog.showModal === 'function') {
+        authDialog.showModal();
+      }
+    });
+  }
+  if (btnOpenRegister && authDialog) {
+    btnOpenRegister.addEventListener('click', () => {
+      setAuthMode('register');
+      if (authPasswordInput) {
+        authPasswordInput.value = '';
+      }
+      if (typeof authDialog.showModal === 'function') {
+        authDialog.showModal();
+      }
+    });
+  }
+  if (tabAuthLogin) {
+    tabAuthLogin.addEventListener('click', () => setAuthMode('login'));
+  }
+  if (tabAuthRegister) {
+    tabAuthRegister.addEventListener('click', () => setAuthMode('register'));
+  }
+  for (const closeBtn of [btnCloseAuthDialog, btnCancelAuth]) {
+    if (closeBtn && authDialog) {
+      closeBtn.addEventListener('click', () => authDialog.close());
+    }
+  }
+
+  if (authForm) {
+    authForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (authError) {
+        authError.hidden = true;
+        authError.textContent = '';
+      }
+      const email = authEmailInput ? authEmailInput.value : '';
+      const password = authPasswordInput ? authPasswordInput.value : '';
+      try {
+        if (authMode === 'register') {
+          await cloudController.register(email, password);
+        } else {
+          await cloudController.login(email, password);
+        }
+        if (authPasswordInput) {
+          authPasswordInput.value = '';
+        }
+        if (authDialog && typeof authDialog.close === 'function') {
+          authDialog.close();
+        }
+      } catch (error) {
+        if (authError) {
+          authError.textContent = error instanceof Error ? error.message : String(error);
+          authError.hidden = false;
+        }
+      }
+    });
+  }
+
+  function openSaveDialog(asNew) {
+    saveAsNewMode = asNew;
+    const state = cloudController.getState();
+    const meta = editor.getDiagramModel().getMetadata();
+    if (saveTitleInput) {
+      saveTitleInput.value =
+        (!asNew && state.activeCloudDiagram && state.activeCloudDiagram.title) ||
+        meta.name ||
+        'Diagrama UML';
+    }
+    if (saveModeNote) {
+      saveModeNote.textContent =
+        state.activeCloudDiagram && !asNew
+          ? `Se actualizará el diagrama existente "${state.activeCloudDiagram.title}" (revisión ${state.activeCloudDiagram.revision}).`
+          : 'Se creará un nuevo diagrama guardado en tu cuenta.';
+    }
+    if (saveError) {
+      saveError.hidden = true;
+      saveError.textContent = '';
+    }
+    if (saveDialog && typeof saveDialog.showModal === 'function') {
+      saveDialog.showModal();
+    }
+  }
+
+  if (btnSaveCloud) {
+    btnSaveCloud.addEventListener('click', () => openSaveDialog(false));
+  }
+  if (btnSaveCloudAsNew) {
+    btnSaveCloudAsNew.addEventListener('click', () => openSaveDialog(true));
+  }
+  for (const closeBtn of [btnCloseSaveDialog, btnCancelSaveDialog]) {
+    if (closeBtn && saveDialog) {
+      closeBtn.addEventListener('click', () => saveDialog.close());
+    }
+  }
+
+  if (saveForm) {
+    saveForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (saveError) {
+        saveError.hidden = true;
+        saveError.textContent = '';
+      }
+      const title = saveTitleInput ? saveTitleInput.value : '';
+      try {
+        await cloudController.saveCurrentDiagram({ title, asNew: saveAsNewMode });
+        if (saveDialog && typeof saveDialog.close === 'function') {
+          saveDialog.close();
+        }
+      } catch (error) {
+        if (saveError) {
+          saveError.textContent = error instanceof Error ? error.message : String(error);
+          saveError.hidden = false;
+        }
+      }
+    });
+  }
+
+  async function loadAndShowMyDiagrams() {
+    if (myDiagramsError) {
+      myDiagramsError.hidden = true;
+      myDiagramsError.textContent = '';
+    }
+    if (myDiagramsLoading) {
+      myDiagramsLoading.hidden = false;
+    }
+    if (myDiagramsEmpty) {
+      myDiagramsEmpty.hidden = true;
+    }
+    if (myDiagramsDialog && !myDiagramsDialog.open && typeof myDiagramsDialog.showModal === 'function') {
+      myDiagramsDialog.showModal();
+    }
+    try {
+      const diagrams = await cloudController.refreshDiagrams();
+      renderMyDiagramsRows(diagrams);
+    } catch (error) {
+      if (myDiagramsError) {
+        myDiagramsError.textContent = error instanceof Error ? error.message : String(error);
+        myDiagramsError.hidden = false;
+      }
+    } finally {
+      if (myDiagramsLoading) {
+        myDiagramsLoading.hidden = true;
+      }
+    }
+  }
+
+  if (btnMyDiagrams) {
+    btnMyDiagrams.addEventListener('click', loadAndShowMyDiagrams);
+  }
+  if (btnRefreshMyDiagrams) {
+    btnRefreshMyDiagrams.addEventListener('click', loadAndShowMyDiagrams);
+  }
+  if (btnNewFromMyDiagrams) {
+    btnNewFromMyDiagrams.addEventListener('click', () => {
+      if (myDiagramsDialog && typeof myDiagramsDialog.close === 'function') {
+        myDiagramsDialog.close();
+      }
+      if (btnNew) {
+        btnNew.click();
+      }
+    });
+  }
+  for (const closeBtn of [btnCloseMyDiagrams, btnDoneMyDiagrams]) {
+    if (closeBtn && myDiagramsDialog) {
+      closeBtn.addEventListener('click', () => myDiagramsDialog.close());
+    }
+  }
+
+  if (btnLogout) {
+    btnLogout.addEventListener('click', async () => {
+      if (!(await confirmDiscard('cerrar sesión'))) {
+        return;
+      }
+      try {
+        await cloudController.logout();
+      } catch {
+        // El mensaje de error y reintento ya fue informado por CloudSessionController
+      }
+    });
+  }
+
+  return { syncCloudUi };
 }
 
 if (typeof document !== 'undefined') {

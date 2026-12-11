@@ -265,3 +265,14 @@ Para satisfacer `RNF-01` y facilitar ajustes rápidos durante las revisiones aca
 | Añadir un nuevo atributo editable a un elemento o relación | Esquema de propiedades en `UseCaseCatalog.js` / `DeploymentCatalog.js` | `PropertiesPanel.js` genera los controles HTML a partir del esquema declarativo sin reescribir la UI. |
 | Ajustar la tolerancia al clic en líneas o el cálculo de anclajes | `js/canvas/Geometry.js` | Verificable inmediatamente mediante pruebas unitarias en Node.js. |
 | Cambiar el formato de nombre del archivo JSON o validaciones al abrir | `js/io/JsonSerializer.js` y `js/io/SchemaValidator.js` | Ninguno en el motor Canvas. |
+
+---
+
+## 7. Capa de Backend y Persistencia (`UML-08`)
+
+Conforme a `DP-06`–`DP-12`, el servidor Node.js (`server/`) y la integración cliente (`js/io/ApiClient.js`, `js/ui/CloudSessionController.js`) se mantienen estrictamente desacoplados del núcleo UML (`DiagramModel`, `Editor`, `CanvasRenderer`, `CommandHistory`):
+
+- **Servidor HTTP (`server/app.js`, `server/http/helpers.js`, `server/http/staticFiles.js`):** basado en `node:http`, atiende las 9 rutas `/api/auth/*` y `/api/diagrams/*` bajo el mismo origen y sirve únicamente recursos públicos autorizados (`index.html`, `css/*.css`, `js/**/*.js`).
+- **Autenticación y sesiones (`server/auth/password.js`, `server/auth/authService.js`, `server/auth/rateLimit.js`):** hash `crypto.scrypt`, tokens opacos con hash SHA-256 en colección `sessions`, cookies `HttpOnly; SameSite=Lax`, expiración explícita y protección CSRF.
+- **Persistencia (`server/db/mongoClient.js`, `server/diagrams/diagramService.js`):** driver oficial `mongodb` sobre base `uml_editor`, reutilizando `parseAndValidateDiagramJson()` de `js/io/JsonSerializer.js` para garantizar una única fuente de verdad UML.
+- **Diseño detallado y contrato:** [`docs/AUTH-PERSISTENCE-DESIGN.md`](AUTH-PERSISTENCE-DESIGN.md) y [`docs/openapi.yaml`](openapi.yaml).

@@ -1,7 +1,7 @@
 /**
- * Estructura y distribución espacial (Grid y Flexbox) — Editor de diagramas UML (UML-01)
- * Define las 5 regiones requeridas: barra superior, paleta lateral, Canvas central,
- * panel de propiedades y barra de estado, con soporte adaptable.
+ * Distribución espacial Grid y Flexbox — UML Studio
+ * 4 filas: barra de documento (#E8EEF6), barra de menús (#FFFFFF),
+ * espacio de trabajo de 3 columnas (Paleta | Canvas | Inspector) y barra de estado.
  */
 *,
 *::before,
@@ -17,72 +17,132 @@ body {
   font-family: var(--font-sans);
   font-size: 16px;
   color: var(--color-text-primary);
-  background-color: var(--color-bg-app);
+  background-color: var(--color-bg-canvas-wrap);
 }
 
 .app-shell {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   min-height: 100vh;
   height: 100vh;
   overflow: hidden;
 }
 
-/* 1. Barra superior */
-.app-header {
+/* 1. Primera barra superior: documento y cuenta (#E8EEF6) */
+.app-docbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: var(--topbar-height);
-  padding: var(--space-2) var(--space-4);
-  background-color: var(--color-bg-surface);
+  min-height: var(--docbar-height);
+  padding: var(--space-1) var(--space-4);
+  background-color: var(--color-topbar-bg);
   border-bottom: var(--border-width) solid var(--color-border);
-  box-shadow: var(--shadow-sm);
-  z-index: 10;
+  z-index: 20;
 }
 
-.app-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.app-toolbar {
+.docbar-left,
+.docbar-right {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-.toolbar-group {
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-2);
+  border-right: var(--border-width) solid var(--color-border);
+}
+
+.doc-context {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* 2. Segunda barra superior: menús y acciones directas (#FFFFFF) */
+.app-menubar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--menubar-height);
+  padding: var(--space-1) var(--space-4);
+  background-color: var(--color-bg-surface);
+  border-bottom: var(--border-width) solid var(--color-border);
+  z-index: 15;
+}
+
+.menubar-left,
+.menubar-right {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
-/* Cuerpo central de 3 columnas: Paleta | Lienzo Canvas | Propiedades */
+.menubar-menus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.menubar-direct-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-left: var(--space-2);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+/* 3. Cuerpo central de 3 columnas: Paleta | Canvas | Inspector */
 .app-workspace {
   display: grid;
   grid-template-columns: var(--sidebar-left-width) minmax(0, 1fr) var(--sidebar-right-width);
   min-height: 0;
   overflow: hidden;
+  position: relative;
 }
 
-/* 2. Paleta lateral izquierda */
+.app-workspace.workspace-palette-collapsed {
+  grid-template-columns: 0 minmax(0, 1fr) var(--sidebar-right-width);
+}
+
+.app-workspace.workspace-inspector-collapsed {
+  grid-template-columns: var(--sidebar-left-width) minmax(0, 1fr) 0;
+}
+
+.app-workspace.workspace-palette-collapsed.workspace-inspector-collapsed {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+}
+
+.app-workspace.workspace-palette-collapsed .palette-sidebar,
+.app-workspace.workspace-inspector-collapsed .properties-sidebar {
+  display: none;
+}
+
+/* Paleta lateral izquierda */
 .palette-sidebar {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  background-color: var(--color-bg-panel);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background-color: var(--color-bg-surface);
   border-right: var(--border-width) solid var(--color-border);
   overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
 }
 
-/* 3. Área central de Canvas */
+/* Área central de Canvas */
 .canvas-region {
   display: flex;
   flex-direction: column;
@@ -92,56 +152,72 @@ body {
   position: relative;
 }
 
-.canvas-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background-color: var(--color-bg-subtle);
-  border-bottom: var(--border-width) solid var(--color-border);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-}
-
 .canvas-viewport {
   flex: 1;
-  min-height: 22rem;
+  min-height: 18rem;
   position: relative;
   overflow: auto;
   padding: var(--space-3);
   display: flex;
   align-items: stretch;
   justify-content: stretch;
+  background-color: var(--color-bg-canvas-wrap);
+  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 16px 16px;
 }
 
 .diagram-canvas {
   display: block;
   width: 100%;
   height: 100%;
-  min-width: 56rem;
-  min-height: 35rem;
-  background-color: var(--color-bg-surface);
-  border: var(--border-width) solid var(--color-border-strong);
+  min-width: 48rem;
+  min-height: 30rem;
+  background-color: rgba(255, 255, 255, 0.94);
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
   touch-action: none;
   user-select: none;
 }
 
-/* 4. Panel lateral derecho de propiedades e inspección accesible */
+/* Barra flotante de navegación inferior del Canvas */
+.canvas-nav-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--space-4);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 10;
+  padding: 0 var(--space-3);
+}
+
+.canvas-nav-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background-color: var(--color-bg-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+/* Panel lateral derecho: inspector con pestañas */
 .properties-sidebar {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  background-color: var(--color-bg-panel);
+  background-color: var(--color-bg-surface);
   border-left: var(--border-width) solid var(--color-border);
-  overflow-y: auto;
+  overflow: hidden;
+  min-width: 0;
 }
 
-/* 5. Barra de estado inferior */
+/* 4. Barra inferior de estado */
 .app-statusbar {
   display: flex;
   flex-wrap: wrap;
@@ -150,7 +226,7 @@ body {
   gap: var(--space-3);
   min-height: var(--statusbar-height);
   padding: var(--space-1) var(--space-4);
-  background-color: var(--color-bg-surface);
+  background-color: var(--color-bg-panel);
   border-top: var(--border-width) solid var(--color-border);
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
@@ -160,18 +236,20 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
-/* Adaptabilidad para pantallas medianas y pequeñas sin ocultar acciones esenciales */
-@media (max-width: 1100px) {
+/* Adaptabilidad a pantallas medianas y estrechas (1024, 768, 375, 320 px) */
+@media (max-width: 1024px) {
   .app-shell {
     height: auto;
     min-height: 100vh;
     overflow: visible;
   }
 
-  .app-workspace {
+  .app-workspace,
+  .app-workspace.workspace-palette-collapsed,
+  .app-workspace.workspace-inspector-collapsed {
     grid-template-columns: 1fr 1fr;
     grid-template-areas:
       "canvas canvas"
@@ -181,7 +259,7 @@ body {
 
   .canvas-region {
     grid-area: canvas;
-    min-height: 30rem;
+    min-height: 28rem;
   }
 
   .palette-sidebar {
@@ -196,8 +274,10 @@ body {
   }
 }
 
-@media (max-width: 720px) {
-  .app-workspace {
+@media (max-width: 768px) {
+  .app-workspace,
+  .app-workspace.workspace-palette-collapsed,
+  .app-workspace.workspace-inspector-collapsed {
     grid-template-columns: 1fr;
     grid-template-areas:
       "canvas"
@@ -209,8 +289,13 @@ body {
     border-right: none;
   }
 
-  .toolbar-select {
-    min-width: 0;
-    max-width: 100%;
+  .app-docbar,
+  .app-menubar {
+    padding: var(--space-2);
+  }
+
+  .menubar-direct-actions {
+    border-left: none;
+    padding-left: 0;
   }
 }
