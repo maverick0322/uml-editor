@@ -13,12 +13,12 @@ Crear una aplicación web para dibujar **exclusivamente**:
 1. Diagramas UML de **casos de uso**.
 2. Diagramas UML de **despliegue**.
 
-Tecnologías de producto: **HTML5 semántico, CSS3 y JavaScript Vanilla (módulos ES nativos), Canvas 2D**.
+Tecnologías de producto: **HTML5 semántico, CSS3 y JavaScript Vanilla (módulos ES nativos), Canvas 2D** en el frontend, y **Node.js (ES Modules con `node:http`) + driver oficial `mongodb` sobre MongoDB Community** en el backend (ampliación autorizada en **UML-08**, decisiones `DP-06` a `DP-12`).
 
-- **Prohibido:** frameworks o bibliotecas de interfaz, editores de diagramas prefabricados, backend, API propia, autenticación, sesiones de usuario, base de datos y dependencias de ejecución no autorizadas.
-- La aplicación debe funcionar localmente en el navegador mediante un **servidor estático de desarrollo**. No debe necesitar un servidor de aplicación.
-- Se permitirán herramientas **solo de desarrollo/pruebas** cuando estén justificadas y aprobadas; no introducirlas en el bundle de producción innecesariamente. Para pruebas de lógica JavaScript, preferir las capacidades nativas de Node.js cuando sea suficiente.
-- La persistencia prevista es **exportar/importar JSON versionado**; la exportación gráfica prevista es **PNG**. No agregar formatos adicionales sin autorización.
+- **Histórico (UML-00 a UML-07):** en la primera fase sin servidor, estaban prohibidos backend, API propia, autenticación, sesiones y base de datos. Con la autorización de **UML-08**, se mantiene la prohibición de frameworks/librerías de UI, editores prefabricados y ORMs/ODMs (como Mongoose), conservando el frontend en JavaScript Vanilla puro.
+- La aplicación debe funcionar localmente mediante un único servidor Node.js (sirviendo estáticos autorizados y `/api/*`) conectado a MongoDB Community (Docker Compose), facilitando su despliegue futuro.
+- Se permitirán herramientas **solo de desarrollo/pruebas** cuando estén justificadas y aprobadas; para pruebas se priorizan las capacidades nativas de Node.js (`node --test`).
+- La persistencia incluye **exportar/importar JSON versionado (`schemaVersion: 1`)** para uso invitado/portátil, **persistencia por cuenta en MongoDB** y **exportación gráfica PNG**.
 - Solo habrá dos modos de edición; no añadir otros diagramas UML, otras notaciones ni un lienzo de dibujo general.
 
 ## 3. Principios obligatorios de diseño

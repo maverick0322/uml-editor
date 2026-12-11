@@ -49,6 +49,22 @@ js/
   io/
     JsonSerializer.js       # Exportación/importación JSON versionada (límite 2 MiB)
     PngExporter.js          # Cálculo de límites/escala segura y exportación PNG
+    ApiClient.js            # Cliente fetch() relativo hacia /api/* con cookies same-origin
+  ui/
+    CloudSessionController.js # Estado de sesión, dirty-state y guardado/apertura en cuenta
+    UrlDiagramState.js        # Sincronización URL (/?diagram=ID) con URLSearchParams y replaceState
+    UmlIcons.js               # Fábrica SVG nativa mediante createElementNS (sin innerHTML)
+    WorkspaceChromeController.js # Menús desplegables, pestañas del inspector, paneles y toast
+server/
+  index.js                  # Arranque del servidor Node.js y cierre limpio
+  config.js                 # Carga de .env y variables de entorno
+  app.js                    # Enrutador node:http (/api/auth/*, /api/diagrams/*, estáticos)
+  db/mongoClient.js         # Conexión oficial MongoDB e índices idempotentes
+  auth/                     # scrypt, rate limiting y sesiones opacas en MongoDB
+  diagrams/diagramService.js# CRUD aislado por ownerId reutilizando JsonSerializer.js
+  http/                     # Límite de cuerpo JSON, cookies, CSRF y allowlist estática
+compose.yaml                # MongoDB Community 8.0 con volumen persistente y auth
+.env.example                # Plantilla de variables de entorno locales
 tests/
   diagram-model.test.js     # Pruebas base de modelo, geometría y UML-01-FIX / UML-02-FIX
   uml-02-interactions.test.js
@@ -129,9 +145,17 @@ docs/
 
 ## 8. Cómo Ejecutar y Ampliar las Pruebas
 
-- **Ejecutar toda la suite automatizada (Node.js nativo, sin dependencias):**
+- **Ejecutar toda la suite automatizada (requiere MongoDB en ejecución para las pruebas de servidor):**
   ```powershell
-  node --test
+  npm test
+  ```
+- **Ejecutar solo pruebas unitarias/frontend (sin MongoDB):**
+  ```powershell
+  npm run test:unit
+  ```
+- **Ejecutar solo pruebas de integración servidor + MongoDB:**
+  ```powershell
+  npm run test:server
   ```
 - **Ejecutar un archivo concreto:**
   ```powershell

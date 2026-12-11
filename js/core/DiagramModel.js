@@ -1414,6 +1414,23 @@ export class DiagramModel {
   }
 
   /**
+   * Actualiza el nombre/título del documento activo sin alterar el resto del modelo ni el historial.
+   * @param {string} nextName
+   * @returns {boolean}
+   */
+  setDocumentName(nextName) {
+    if (typeof nextName !== 'string') {
+      return false;
+    }
+    const trimmed = nextName.trim();
+    if (trimmed.length === 0) {
+      return false;
+    }
+    this._document.name = trimmed;
+    return true;
+  }
+
+  /**
    * Devuelve una copia profunda plana del documento completo (apta para serialización JSON).
    * @returns {object}
    */

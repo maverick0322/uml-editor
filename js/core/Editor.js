@@ -238,8 +238,12 @@ export class Editor {
         before: { document: beforeDoc, selectedEntityId: beforeSelectedId },
         after: { document: afterDoc, selectedEntityId: afterSelectedId },
         applySnapshot: (snap) => {
+          const currentName = this._diagramModel.getMetadata().name;
           const catalog = this._catalogs[snap.document.diagramType];
           this._diagramModel.loadDocument(snap.document, catalog);
+          if (currentName && currentName !== snap.document.name) {
+            this._diagramModel.setDocumentName(currentName);
+          }
           this._selectedEntityId = snap.selectedEntityId;
           this._provisionalViewBoxes.clear();
           this._provisionalConnection = null;
@@ -449,6 +453,19 @@ export class Editor {
           : 'Nuevo Diagrama de Despliegue'
     });
     return this.loadDocument(emptySnapshot);
+  }
+
+  /**
+   * Actualiza el nombre visible del documento activo sin reiniciar el historial Undo/Redo.
+   * @param {string} nextName
+   * @returns {boolean}
+   */
+  setDocumentName(nextName) {
+    const changed = this._diagramModel.setDocumentName(nextName);
+    if (changed) {
+      this._notifyListeners();
+    }
+    return changed;
   }
 
   /**

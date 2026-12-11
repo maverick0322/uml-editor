@@ -3,267 +3,461 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Editor de Diagramas UML — Casos de Uso y Despliegue</title>
+  <title>UML Studio — Editor de Diagramas UML 2.5.1</title>
   <link rel="stylesheet" href="css/variables.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/editor.css">
 </head>
 <body>
   <div class="app-shell">
-    <!-- 1. Barra superior -->
-    <header class="app-header">
-      <div class="app-brand">
-        <h1 class="app-title">Editor de Diagramas UML</h1>
-        <span class="increment-badge" id="increment-indicator">UML-06 · Historial, Navegación y E/S</span>
+    <!-- 1. Primera barra superior: identidad, documento activo y cuenta (#E8EEF6) -->
+    <header class="app-docbar">
+      <div class="docbar-left">
+        <div class="app-brand">
+          <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="7" height="5" rx="1" />
+            <rect x="14" y="15" width="7" height="5" rx="1" />
+            <path d="M10 6.5h4v11h0" />
+            <path d="M10 17.5h4" />
+          </svg>
+          <h1 class="app-title">UML Studio</h1>
+        </div>
+        <div class="doc-context">
+          <strong id="canvas-document-title" class="doc-title-name">Cargando documento…</strong>
+          <span id="canvas-document-subtitle" class="doc-mode-subtitle"></span>
+          <span id="document-persistence-badge" class="persistence-pill" aria-live="polite">Documento local</span>
+        </div>
       </div>
 
-      <nav class="app-toolbar" aria-label="Acciones del documento y modo de diagrama">
-        <div class="toolbar-group">
-          <label for="diagram-mode-select" class="toolbar-inline-label">Modo UML:</label>
-          <select id="diagram-mode-select" class="form-select toolbar-select">
-            <option value="use-case">Diagrama de Casos de Uso (UML 2.5.1 §18)</option>
-            <option value="deployment">Diagrama de Despliegue (UML 2.5.1 §19)</option>
-          </select>
-        </div>
+      <div class="docbar-right" role="group" aria-label="Acciones de cuenta y persistencia">
+        <button type="button" class="btn" id="btn-my-diagrams" hidden>Mis diagramas</button>
+        <button type="button" class="btn btn-primary" id="btn-save-cloud" hidden>Guardar</button>
 
-        <div class="toolbar-group" role="group" aria-label="Operaciones de documento e historial">
-          <button type="button" class="btn" id="btn-new" title="Crear un lienzo vacío en el modo activo">Nuevo vacío</button>
-          <button type="button" class="btn" id="btn-restore-demo" title="Restaurar el diagrama demostrativo del modo activo">Cargar ejemplo</button>
-          <button type="button" class="btn" id="btn-open-json" title="Importar documento UML desde archivo JSON">Abrir JSON</button>
-          <input type="file" id="json-file-input" accept=".json,application/json" hidden />
-          <button type="button" class="btn" id="btn-save-json" title="Guardar documento UML en JSON versionado">Guardar JSON</button>
-          <button type="button" class="btn" id="btn-export-png" title="Exportar diagrama limpio a PNG">Exportar PNG</button>
-          <button type="button" class="btn" id="btn-undo" disabled title="Deshacer (Ctrl+Z)">Deshacer</button>
-          <button type="button" class="btn" id="btn-redo" disabled title="Rehacer (Ctrl+Y / Ctrl+Shift+Z)">Rehacer</button>
-        </div>
+        <button type="button" class="btn" id="btn-open-auth">Iniciar sesión</button>
+        <button type="button" class="btn btn-primary" id="btn-open-register">Crear cuenta</button>
 
-        <div class="toolbar-group" role="group" aria-label="Navegación del lienzo (Zoom y Pan)">
-          <button type="button" class="btn" id="btn-pan-left" aria-label="Desplazar vista a la izquierda" title="Desplazar vista a la izquierda (80 px)">←</button>
-          <button type="button" class="btn" id="btn-pan-up" aria-label="Desplazar vista arriba" title="Desplazar vista arriba (80 px)">↑</button>
-          <button type="button" class="btn" id="btn-pan-down" aria-label="Desplazar vista abajo" title="Desplazar vista abajo (80 px)">↓</button>
-          <button type="button" class="btn" id="btn-pan-right" aria-label="Desplazar vista a la derecha" title="Desplazar vista a la derecha (80 px)">→</button>
-          <button type="button" class="btn" id="btn-zoom-out" title="Alejar lienzo">−</button>
-          <span class="toolbar-inline-label" id="zoom-level-indicator" aria-live="polite">100%</span>
-          <button type="button" class="btn" id="btn-zoom-in" title="Acercar lienzo">+</button>
-          <button type="button" class="btn" id="btn-zoom-reset" title="Restablecer vista al 100%">100%</button>
-          <button type="button" class="btn" id="btn-zoom-fit" title="Ajustar diagrama al área visible">Ajustar</button>
+        <div class="menu-wrapper" id="account-menu-wrapper" hidden>
+          <button type="button" class="btn account-trigger" id="btn-account-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Menú de cuenta de usuario">
+            <span class="account-avatar" id="account-avatar-initial" aria-hidden="true">U</span>
+            <span id="account-trigger-label">Cuenta</span>
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="menu-dropdown menu-dropdown-right" id="account-dropdown" role="menu" hidden>
+            <div class="menu-account-email" id="account-status-badge" aria-live="polite">Invitado</div>
+            <hr class="menu-separator">
+            <button type="button" class="menu-item-btn" id="btn-logout" role="menuitem">Cerrar sesión</button>
+          </div>
         </div>
-      </nav>
+      </div>
     </header>
 
-    <!-- Área central de trabajo -->
+    <!-- 2. Segunda barra superior: menús desplegables y acciones directas (#FFFFFF) -->
+    <nav class="app-menubar" aria-label="Menú principal y acciones rápidas">
+      <div class="menubar-left">
+        <div class="menubar-menus" role="menubar" aria-label="Menús de aplicación">
+          <div class="menu-wrapper">
+            <button type="button" class="btn menu-trigger" id="menu-trigger-file" aria-haspopup="menu" aria-expanded="false">Archivo</button>
+            <div class="menu-dropdown" id="menu-panel-file" role="menu" hidden>
+              <button type="button" class="menu-item-btn" id="btn-new" role="menuitem">Nuevo diagrama</button>
+              <button type="button" class="menu-item-btn" id="btn-restore-demo" role="menuitem">Cargar ejemplo</button>
+              <button type="button" class="menu-item-btn" id="btn-open-json" role="menuitem">Abrir JSON local…</button>
+              <input type="file" id="json-file-input" accept=".json,application/json" hidden />
+              <hr class="menu-separator">
+              <button type="button" class="menu-item-btn" id="btn-save-cloud-as-new" role="menuitem" hidden>Guardar copia en cuenta</button>
+              <button type="button" class="menu-item-btn" id="btn-save-json" role="menuitem">Descargar JSON</button>
+              <button type="button" class="menu-item-btn" id="btn-export-png" role="menuitem">Exportar PNG</button>
+            </div>
+          </div>
+
+          <div class="menu-wrapper">
+            <button type="button" class="btn menu-trigger" id="menu-trigger-edit" aria-haspopup="menu" aria-expanded="false">Editar</button>
+            <div class="menu-dropdown" id="menu-panel-edit" role="menu" hidden>
+              <button type="button" class="menu-item-btn" id="menu-btn-undo" role="menuitem">
+                <span>Deshacer</span><span class="menu-shortcut">Ctrl+Z</span>
+              </button>
+              <button type="button" class="menu-item-btn" id="menu-btn-redo" role="menuitem">
+                <span>Rehacer</span><span class="menu-shortcut">Ctrl+Y</span>
+              </button>
+              <hr class="menu-separator">
+              <button type="button" class="menu-item-btn" id="menu-btn-delete" role="menuitem">
+                <span>Eliminar selección</span><span class="menu-shortcut">Supr</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="menu-wrapper">
+            <button type="button" class="btn menu-trigger" id="menu-trigger-view" aria-haspopup="menu" aria-expanded="false">Ver</button>
+            <div class="menu-dropdown" id="menu-panel-view" role="menu" hidden>
+              <button type="button" class="menu-item-btn" id="menu-btn-zoom-in" role="menuitem">Acercar</button>
+              <button type="button" class="menu-item-btn" id="menu-btn-zoom-out" role="menuitem">Alejar</button>
+              <button type="button" class="menu-item-btn" id="menu-btn-zoom-reset" role="menuitem">Restablecer zoom (100%)</button>
+              <button type="button" class="menu-item-btn" id="menu-btn-zoom-fit" role="menuitem">Ajustar al diagrama</button>
+              <hr class="menu-separator">
+              <button type="button" class="menu-item-btn" id="menu-btn-toggle-palette" role="menuitem">Mostrar / ocultar paleta</button>
+              <button type="button" class="menu-item-btn" id="menu-btn-toggle-inspector" role="menuitem">Mostrar / ocultar inspector</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="menubar-direct-actions" role="group" aria-label="Historial y tipo de diagrama">
+          <button type="button" class="btn btn-compact" id="btn-undo" disabled title="Deshacer (Ctrl+Z)" aria-label="Deshacer">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+            <span>Deshacer</span>
+          </button>
+          <button type="button" class="btn btn-compact" id="btn-redo" disabled title="Rehacer (Ctrl+Y / Ctrl+Shift+Z)" aria-label="Rehacer">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+            <span>Rehacer</span>
+          </button>
+
+          <label for="diagram-mode-select" class="control-label">Tipo:</label>
+          <select id="diagram-mode-select" class="form-select toolbar-select">
+            <option value="use-case">Diagrama de Casos de Uso</option>
+            <option value="deployment">Diagrama de Despliegue</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="menubar-right">
+        <span class="uml-spec-badge" title="Basado en especificación OMG UML 2.5.1">UML 2.5.1</span>
+      </div>
+    </nav>
+
+    <!-- 3. Espacio central de trabajo (Paleta | Canvas | Inspector) -->
     <div class="app-workspace">
-      <!-- 2. Paleta lateral izquierda -->
+      <!-- Paleta lateral izquierda -->
       <aside class="palette-sidebar" aria-labelledby="palette-heading">
+        <div class="panel-header-row">
+          <h2 id="palette-heading" class="section-heading">Herramientas</h2>
+          <button type="button" class="btn btn-compact btn-icon-only" id="btn-collapse-palette" title="Contraer panel de herramientas" aria-label="Contraer panel de herramientas">«</button>
+        </div>
+
         <section class="palette-group">
-          <h2 id="palette-heading" class="section-heading">Paleta de Herramientas</h2>
-          <p class="helper-note" id="palette-mode-note">
-            Elija una herramienta de elemento y haga clic en el lienzo para insertarlo. Pulse Esc para volver a Selección o cancelar un arrastre.
-          </p>
           <button type="button" class="palette-button palette-button-active" id="btn-tool-select" aria-pressed="true">
-            <span>Seleccionar / Mover</span>
+            <span class="palette-button-label">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 4l11 8-5 1.5L9.5 19z"/></svg>
+              <span>Seleccionar</span>
+            </span>
             <span class="palette-tag">Esc</span>
           </button>
         </section>
 
         <section class="palette-group" aria-labelledby="palette-elements-heading">
-          <h3 id="palette-elements-heading" class="subsection-heading">Elementos UML</h3>
+          <h3 id="palette-elements-heading" class="subsection-heading">Elementos</h3>
           <ul id="palette-elements-list" class="palette-list"></ul>
         </section>
 
         <section class="palette-group" aria-labelledby="palette-relationships-heading">
-          <h3 id="palette-relationships-heading" class="subsection-heading">Relaciones UML (Activas en UML-03)</h3>
+          <h3 id="palette-relationships-heading" class="subsection-heading">Relaciones</h3>
           <ul id="palette-relationships-list" class="palette-list"></ul>
         </section>
       </aside>
 
-      <!-- 3. Lienzo Canvas central -->
-      <main class="canvas-region" aria-labelledby="canvas-document-title">
-        <div class="canvas-banner">
-          <div>
-            <strong id="canvas-document-title">Cargando documento…</strong>
-            <span id="canvas-document-subtitle"></span>
-          </div>
-          <span id="canvas-demo-notice">UML-03: Seleccione relación + origen/destino · Arrastrar para mover/redimensionar · Supr para eliminar · Esc para cancelar</span>
-        </div>
+      <!-- Lienzo Canvas central -->
+      <main class="canvas-region" aria-label="Área de modelado UML">
+        <button type="button" class="btn btn-compact canvas-expand-btn canvas-expand-left" id="btn-expand-palette" hidden aria-label="Mostrar panel de herramientas">» Herramientas</button>
+        <button type="button" class="btn btn-compact canvas-expand-btn canvas-expand-right" id="btn-expand-inspector" hidden aria-label="Mostrar inspector">Inspector «</button>
+
+        <div id="toast-notification" class="toast-notification" role="status" aria-live="polite" hidden></div>
 
         <div class="canvas-viewport" id="canvas-viewport">
           <canvas id="uml-canvas" class="diagram-canvas" aria-label="Lienzo interactivo del diagrama UML">
-            Su navegador no soporta el elemento HTML5 Canvas. Utilice el panel lateral derecho para inspeccionar y editar la estructura semántica del diagrama UML.
+            Su navegador no soporta el elemento HTML5 Canvas. Utilice la pestaña Estructura en el inspector derecho para explorar y editar el diagrama.
           </canvas>
+        </div>
+
+        <!-- Barra flotante compacta de navegación del Canvas -->
+        <div class="canvas-nav-dock">
+          <div class="canvas-nav-pill" role="group" aria-label="Navegación del lienzo (Zoom y Pan)">
+            <button type="button" class="btn btn-compact btn-icon-only" id="btn-pan-left" aria-label="Desplazar vista a la izquierda" title="Desplazar vista a la izquierda (80 px)">←</button>
+            <button type="button" class="btn btn-compact btn-icon-only" id="btn-pan-up" aria-label="Desplazar vista arriba" title="Desplazar vista arriba (80 px)">↑</button>
+            <button type="button" class="btn btn-compact btn-icon-only" id="btn-pan-down" aria-label="Desplazar vista abajo" title="Desplazar vista abajo (80 px)">↓</button>
+            <button type="button" class="btn btn-compact btn-icon-only" id="btn-pan-right" aria-label="Desplazar vista a la derecha" title="Desplazar vista a la derecha (80 px)">→</button>
+            <button type="button" class="btn btn-compact btn-icon-only" id="btn-zoom-out" aria-label="Alejar lienzo" title="Alejar lienzo">−</button>
+            <span class="control-label" id="zoom-level-indicator" aria-live="polite">100%</span>
+            <button type="button" class="btn btn-compact btn-icon-only" id="btn-zoom-in" aria-label="Acercar lienzo" title="Acercar lienzo">+</button>
+            <button type="button" class="btn btn-compact" id="btn-zoom-reset" title="Restablecer vista al 100%">100%</button>
+            <button type="button" class="btn btn-compact" id="btn-zoom-fit" title="Ajustar diagrama al área visible">Ajustar</button>
+          </div>
         </div>
       </main>
 
-      <!-- 4. Panel lateral derecho de propiedades e inspección DOM accesible -->
-      <aside class="properties-sidebar" aria-labelledby="properties-heading">
-        <section>
-          <h2 id="properties-heading" class="section-heading">Propiedades e Inspección</h2>
-          <div class="form-field">
-            <label for="accessible-entity-select" class="control-label">
-              Seleccionar elemento o relación (DOM / Canvas sincronizados):
-            </label>
-            <select id="accessible-entity-select" class="form-select">
-              <option value="">— Resumen del documento —</option>
-            </select>
-          </div>
-        </section>
-
-        <div id="properties-error-alert" class="alert-error" role="alert" hidden></div>
-
-        <!-- Formulario nativo de edición para el elemento seleccionado (UML-02) -->
-        <section id="element-editor-section" class="inspector-card" aria-labelledby="element-editor-heading" hidden>
-          <h3 id="element-editor-heading" class="subsection-heading">Editar Elemento Seleccionado</h3>
-          <form id="element-properties-form" class="properties-form" novalidate>
-            <div id="element-dynamic-fields" class="properties-fields"></div>
-
-            <fieldset id="element-geometry-section" class="geometry-fieldset">
-              <legend class="subsection-heading">Posición y dimensiones</legend>
-              <div class="geometry-grid">
-                <div class="form-field">
-                  <label for="prop-geom-x" class="control-label">Posición X (px):</label>
-                  <input type="number" step="1" id="prop-geom-x" class="form-input">
-                </div>
-                <div class="form-field">
-                  <label for="prop-geom-y" class="control-label">Posición Y (px):</label>
-                  <input type="number" step="1" id="prop-geom-y" class="form-input">
-                </div>
-                <div class="form-field">
-                  <label for="prop-geom-width" class="control-label">Ancho (px):</label>
-                  <input type="number" step="1" min="1" id="prop-geom-width" class="form-input">
-                </div>
-                <div class="form-field">
-                  <label for="prop-geom-height" class="control-label">Alto (px):</label>
-                  <input type="number" step="1" min="1" id="prop-geom-height" class="form-input">
-                </div>
-              </div>
-              <p class="helper-note" id="prop-geom-readonly-note" hidden>
-                Este tipo de elemento UML no es redimensionable.
-              </p>
-              <div class="form-actions">
-                <button type="button" class="btn" id="btn-apply-position">Aplicar posición</button>
-                <button type="button" class="btn" id="btn-apply-size">Aplicar tamaño</button>
-              </div>
-            </fieldset>
-
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary" id="btn-apply-properties">
-                Aplicar cambios
-              </button>
-              <button type="button" class="btn btn-danger" id="btn-delete-entity">
-                Eliminar (Supr)
-              </button>
-            </div>
-          </form>
-        </section>
-
-        <!-- Acciones cuando se selecciona una relación existente -->
-        <section id="relationship-actions-section" class="inspector-card" aria-labelledby="relationship-actions-heading" hidden>
-          <h3 id="relationship-actions-heading" class="subsection-heading">Acciones de Relación</h3>
-          <button type="button" class="btn btn-danger" id="btn-delete-relationship">
-            Eliminar relación seleccionada (Supr)
+      <!-- Panel lateral derecho: inspector con 3 pestañas -->
+      <aside class="properties-sidebar" aria-label="Inspector contextual">
+        <div class="inspector-tabs-bar" role="tablist" aria-label="Vistas del inspector">
+          <button type="button" class="inspector-tab-btn" id="tab-inspector-properties" role="tab" aria-selected="true" aria-controls="tabpanel-properties">Propiedades</button>
+          <button type="button" class="inspector-tab-btn" id="tab-inspector-structure" role="tab" aria-selected="false" aria-controls="tabpanel-structure">Estructura</button>
+          <button type="button" class="inspector-tab-btn" id="tab-inspector-validation" role="tab" aria-selected="false" aria-controls="tabpanel-validation">
+            <span>Validación</span>
+            <span class="tab-count-badge" id="validation-tab-badge" hidden>0</span>
           </button>
-        </section>
+          <button type="button" class="btn btn-compact btn-icon-only" id="btn-collapse-inspector" title="Contraer inspector" aria-label="Contraer inspector">»</button>
+        </div>
 
-        <!-- Confirmación atómica de Extend en Canvas (DP-03) -->
-        <section id="extend-confirm-section" class="inspector-card" aria-labelledby="extend-confirm-heading" hidden>
-          <h3 id="extend-confirm-heading" class="subsection-heading">Confirmar Relación «extend» (DP-03)</h3>
-          <p class="helper-note" id="extend-confirm-summary"></p>
-          <form id="extend-confirm-form" class="properties-form" novalidate>
-            <div class="form-field">
-              <label for="extend-confirm-ep-select" class="control-label">
-                ExtensionPoint existente en destino:
-              </label>
-              <select id="extend-confirm-ep-select" class="form-select"></select>
-            </div>
-            <div class="form-field">
-              <label for="extend-confirm-new-ep-name" class="control-label">
-                O crear nuevo ExtensionPoint (atómico):
-              </label>
-              <input type="text" id="extend-confirm-new-ep-name" class="form-input" placeholder="Nombre del nuevo punto de extensión">
-            </div>
-            <div class="form-field">
-              <label for="extend-confirm-condition" class="control-label">
-                Condición opcional (condition[0..1]):
-              </label>
-              <input type="text" id="extend-confirm-condition" class="form-input" placeholder="p. ej. monto > 50000">
-            </div>
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary" id="btn-confirm-extend">
-                Confirmar «extend»
-              </button>
-              <button type="button" class="btn" id="btn-cancel-extend">
-                Cancelar (Esc)
-              </button>
-            </div>
-          </form>
-        </section>
+        <!-- Pestaña 1: Propiedades -->
+        <div id="tabpanel-properties" class="inspector-tabpanel" role="tabpanel" aria-labelledby="tab-inspector-properties">
+          <div id="properties-error-alert" class="alert-error" role="alert" hidden></div>
 
-        <!-- Alternativa accesible DOM para crear relaciones (UML-03) -->
-        <section id="relationship-creator-section" class="inspector-card" aria-labelledby="relationship-creator-heading">
-          <h3 id="relationship-creator-heading" class="subsection-heading">Crear Relación (DOM Accesible)</h3>
-          <form id="relationship-creator-form" class="properties-form" novalidate>
-            <div class="form-field">
-              <label for="rel-create-type" class="control-label">Tipo de relación:</label>
-              <select id="rel-create-type" class="form-select"></select>
-            </div>
-            <div class="form-field">
-              <label for="rel-create-source" class="control-label">Origen (sourceId):</label>
-              <select id="rel-create-source" class="form-select"></select>
-            </div>
-            <div class="form-field">
-              <label for="rel-create-target" class="control-label">Destino (targetId):</label>
-              <select id="rel-create-target" class="form-select"></select>
-            </div>
-            <div id="rel-create-extend-wrapper" class="form-field" hidden>
-              <label for="rel-create-extension-point" class="control-label">
-                ExtensionPoint destino (DP-03):
-              </label>
-              <select id="rel-create-extension-point" class="form-select"></select>
-              <label for="rel-create-new-ep-name" class="control-label">
-                O crear nuevo ExtensionPoint:
-              </label>
-              <input type="text" id="rel-create-new-ep-name" class="form-input" placeholder="Nombre del nuevo ExtensionPoint">
-              <label for="rel-create-extend-condition" class="control-label">
-                Condición opcional:
-              </label>
-              <input type="text" id="rel-create-extend-condition" class="form-input" placeholder="p. ej. monto > 50000">
-              <p class="helper-note" id="rel-create-extend-hint" hidden></p>
-            </div>
-            <div class="form-actions">
-              <button type="submit" class="btn btn-primary" id="btn-create-relationship">
-                Crear relación
-              </button>
-            </div>
-          </form>
-        </section>
+          <div id="selected-entity-header" class="selected-entity-header" hidden></div>
 
-        <!-- Advertencias de modelado no bloqueantes (§8.2) -->
-        <section id="model-warnings-section" class="inspector-card" aria-labelledby="model-warnings-heading" hidden>
-          <h3 id="model-warnings-heading" class="subsection-heading">Advertencias de Modelado (No bloqueantes)</h3>
-          <ul id="model-warnings-list" class="helper-note"></ul>
-        </section>
+          <section id="element-editor-section" class="inspector-card" aria-labelledby="element-editor-heading" hidden>
+            <h2 id="element-editor-heading" class="subsection-heading">Propiedades del elemento</h2>
+            <form id="element-properties-form" class="properties-form" novalidate>
+              <div id="element-dynamic-fields" class="properties-fields"></div>
 
-        <!-- Resumen de solo lectura del estado en DiagramModel -->
-        <section class="inspector-card" aria-labelledby="inspector-card-heading">
-          <h3 id="inspector-card-heading" class="subsection-heading">Detalle en DiagramModel</h3>
-          <dl id="inspector-details-list" class="property-list"></dl>
-        </section>
+              <fieldset id="element-geometry-section" class="geometry-fieldset">
+                <legend class="subsection-heading">Posición y dimensiones</legend>
+                <div class="geometry-grid">
+                  <div class="form-field">
+                    <label for="prop-geom-x" class="control-label">X (px):</label>
+                    <input type="number" step="1" id="prop-geom-x" class="form-input">
+                  </div>
+                  <div class="form-field">
+                    <label for="prop-geom-y" class="control-label">Y (px):</label>
+                    <input type="number" step="1" id="prop-geom-y" class="form-input">
+                  </div>
+                  <div class="form-field">
+                    <label for="prop-geom-width" class="control-label">Ancho (px):</label>
+                    <input type="number" step="1" min="1" id="prop-geom-width" class="form-input">
+                  </div>
+                  <div class="form-field">
+                    <label for="prop-geom-height" class="control-label">Alto (px):</label>
+                    <input type="number" step="1" min="1" id="prop-geom-height" class="form-input">
+                  </div>
+                </div>
+                <p class="helper-note" id="prop-geom-readonly-note" hidden>
+                  Este tipo de elemento UML no es redimensionable.
+                </p>
+                <div class="form-actions">
+                  <button type="button" class="btn btn-compact" id="btn-apply-position">Aplicar posición</button>
+                  <button type="button" class="btn btn-compact" id="btn-apply-size">Aplicar tamaño</button>
+                </div>
+              </fieldset>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-apply-properties">Aplicar cambios</button>
+                <button type="button" class="btn btn-danger" id="btn-delete-entity">Eliminar</button>
+              </div>
+            </form>
+          </section>
+
+          <section id="relationship-actions-section" class="inspector-card" aria-labelledby="relationship-actions-heading" hidden>
+            <h2 id="relationship-actions-heading" class="subsection-heading">Relación seleccionada</h2>
+            <button type="button" class="btn btn-danger" id="btn-delete-relationship">Eliminar relación</button>
+          </section>
+
+          <section id="extend-confirm-section" class="inspector-card" aria-labelledby="extend-confirm-heading" hidden>
+            <h2 id="extend-confirm-heading" class="subsection-heading">Confirmar relación «extend» (DP-03)</h2>
+            <p class="helper-note" id="extend-confirm-summary"></p>
+            <form id="extend-confirm-form" class="properties-form" novalidate>
+              <div class="form-field">
+                <label for="extend-confirm-ep-select" class="control-label">ExtensionPoint existente en destino:</label>
+                <select id="extend-confirm-ep-select" class="form-select"></select>
+              </div>
+              <div class="form-field">
+                <label for="extend-confirm-new-ep-name" class="control-label">O crear nuevo ExtensionPoint:</label>
+                <input type="text" id="extend-confirm-new-ep-name" class="form-input" placeholder="Nombre del nuevo punto">
+              </div>
+              <div class="form-field">
+                <label for="extend-confirm-condition" class="control-label">Condición opcional:</label>
+                <input type="text" id="extend-confirm-condition" class="form-input" placeholder="p. ej. monto > 50000">
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-confirm-extend">Confirmar «extend»</button>
+                <button type="button" class="btn" id="btn-cancel-extend">Cancelar</button>
+              </div>
+            </form>
+          </section>
+
+          <section id="document-summary-empty" class="inspector-card" aria-labelledby="doc-summary-heading">
+            <h2 id="doc-summary-heading" class="subsection-heading">Resumen del documento</h2>
+            <dl id="document-summary-list" class="property-list"></dl>
+          </section>
+        </div>
+
+        <!-- Pestaña 2: Estructura -->
+        <div id="tabpanel-structure" class="inspector-tabpanel" role="tabpanel" aria-labelledby="tab-inspector-structure" hidden>
+          <section class="inspector-card" aria-labelledby="structure-select-heading">
+            <h2 id="structure-select-heading" class="subsection-heading">Explorador del modelo</h2>
+            <div class="form-field">
+              <label for="accessible-entity-select" class="control-label">Seleccionar entidad (DOM):</label>
+              <select id="accessible-entity-select" class="form-select">
+                <option value="">— Resumen del documento —</option>
+              </select>
+            </div>
+            <ul id="structure-outline-list" class="structure-outline-list" aria-label="Elementos y relaciones del diagrama"></ul>
+          </section>
+
+          <section id="relationship-creator-section" class="inspector-card" aria-labelledby="relationship-creator-heading">
+            <h2 id="relationship-creator-heading" class="subsection-heading">Crear relación (DOM)</h2>
+            <form id="relationship-creator-form" class="properties-form" novalidate>
+              <div class="form-field">
+                <label for="rel-create-type" class="control-label">Tipo de relación:</label>
+                <select id="rel-create-type" class="form-select"></select>
+              </div>
+              <div class="form-field">
+                <label for="rel-create-source" class="control-label">Origen:</label>
+                <select id="rel-create-source" class="form-select"></select>
+              </div>
+              <div class="form-field">
+                <label for="rel-create-target" class="control-label">Destino:</label>
+                <select id="rel-create-target" class="form-select"></select>
+              </div>
+              <div id="rel-create-extend-wrapper" class="form-field" hidden>
+                <label for="rel-create-extension-point" class="control-label">ExtensionPoint destino:</label>
+                <select id="rel-create-extension-point" class="form-select"></select>
+                <label for="rel-create-new-ep-name" class="control-label">O crear nuevo ExtensionPoint:</label>
+                <input type="text" id="rel-create-new-ep-name" class="form-input" placeholder="Nombre del nuevo ExtensionPoint">
+                <label for="rel-create-extend-condition" class="control-label">Condición opcional:</label>
+                <input type="text" id="rel-create-extend-condition" class="form-input" placeholder="p. ej. monto > 50000">
+                <p class="helper-note" id="rel-create-extend-hint" hidden></p>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-create-relationship">Crear relación</button>
+              </div>
+            </form>
+          </section>
+        </div>
+
+        <!-- Pestaña 3: Validación -->
+        <div id="tabpanel-validation" class="inspector-tabpanel" role="tabpanel" aria-labelledby="tab-inspector-validation" hidden>
+          <p id="validation-ok-state" class="helper-note validation-ok-note">
+            Sin advertencias activas para las reglas verificadas por el editor.
+          </p>
+
+          <section id="model-warnings-section" class="inspector-card" aria-labelledby="model-warnings-heading" hidden>
+            <h2 id="model-warnings-heading" class="subsection-heading">Advertencias de modelado</h2>
+            <ul id="model-warnings-list" class="helper-note"></ul>
+          </section>
+
+          <section class="inspector-card" aria-labelledby="inspector-card-heading">
+            <h2 id="inspector-card-heading" class="subsection-heading">Detalle técnico en DiagramModel</h2>
+            <dl id="inspector-details-list" class="property-list"></dl>
+          </section>
+        </div>
       </aside>
     </div>
 
-    <!-- 5. Barra de estado inferior -->
+    <!-- 4. Barra de estado inferior -->
     <footer class="app-statusbar" aria-label="Estado del editor">
       <div class="statusbar-group">
-        <span>Estado: <strong class="status-pill" id="status-message">Listo (UML-03)</strong></span>
-        <span>Modo activo: <strong id="status-diagram-type">—</strong></span>
-        <span>Herramienta: <strong id="status-active-tool">Selección y manipulación</strong></span>
+        <span>Estado: <strong class="status-pill" id="status-message">Listo</strong></span>
+        <span>Modo: <strong id="status-diagram-type">—</strong></span>
+        <span>Conteo: <strong id="status-model-counts">0 elementos · 0 relaciones</strong></span>
       </div>
       <div class="statusbar-group">
-        <span>Conteo modelo: <strong id="status-model-counts">0 elementos · 0 relaciones</strong></span>
+        <span>Herramienta: <strong id="status-active-tool">Seleccionar</strong></span>
+        <span id="status-context-hint">Esc para cancelar</span>
         <span>Zoom: <strong id="status-zoom">100%</strong></span>
       </div>
     </footer>
   </div>
+
+  <!-- Diálogo unificado de Registro / Inicio de sesión -->
+  <dialog id="auth-dialog" class="cloud-dialog" aria-labelledby="auth-dialog-title">
+    <div class="dialog-header">
+      <div class="dialog-title-group">
+        <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="3" y="4" width="7" height="5" rx="1" />
+          <rect x="14" y="15" width="7" height="5" rx="1" />
+          <path d="M10 6.5h4v11M10 17.5h4" />
+        </svg>
+        <h2 id="auth-dialog-title" class="dialog-title-text">Iniciar sesión</h2>
+      </div>
+      <button type="button" class="btn btn-compact" id="btn-close-auth-dialog" aria-label="Cerrar diálogo de cuenta">✕</button>
+    </div>
+    <p class="dialog-subtitle" id="auth-dialog-subtitle">Accede a tu cuenta para guardar y recuperar tus diagramas UML.</p>
+    <div class="dialog-tabs" role="tablist" aria-label="Modo de autenticación">
+      <button type="button" class="btn palette-button-active" id="tab-auth-login" role="tab" aria-selected="true">Iniciar sesión</button>
+      <button type="button" class="btn" id="tab-auth-register" role="tab" aria-selected="false">Crear cuenta</button>
+    </div>
+    <div id="auth-dialog-error" class="alert-error" role="alert" hidden></div>
+    <form id="auth-dialog-form" class="properties-form" novalidate>
+      <div class="form-field">
+        <label for="auth-email-input" class="control-label">Correo electrónico:</label>
+        <input type="email" id="auth-email-input" class="form-input" autocomplete="email" required placeholder="usuario@ejemplo.com">
+      </div>
+      <div class="form-field">
+        <label for="auth-password-input" class="control-label">Contraseña:</label>
+        <div class="password-input-row">
+          <input type="password" id="auth-password-input" class="form-input" autocomplete="current-password" minlength="8" maxlength="128" required>
+          <button type="button" class="btn btn-compact" id="btn-toggle-auth-password" aria-pressed="false">Mostrar</button>
+        </div>
+        <p class="helper-note" id="auth-password-hint" hidden>Debe tener entre 8 y 128 caracteres.</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="btn-cancel-auth">Continuar como invitado</button>
+        <button type="submit" class="btn btn-primary" id="btn-submit-auth">Iniciar sesión</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Diálogo para Guardar / Actualizar diagrama en la cuenta -->
+  <dialog id="save-cloud-dialog" class="cloud-dialog" aria-labelledby="save-cloud-dialog-title">
+    <div class="dialog-header">
+      <h2 id="save-cloud-dialog-title" class="dialog-title-text">Guardar diagrama</h2>
+      <button type="button" class="btn btn-compact" id="btn-close-save-cloud-dialog" aria-label="Cerrar diálogo de guardado">✕</button>
+    </div>
+    <p id="save-cloud-mode-note" class="dialog-subtitle"></p>
+    <div id="save-cloud-error" class="alert-error" role="alert" hidden></div>
+    <form id="save-cloud-form" class="properties-form" novalidate>
+      <div class="form-field">
+        <label for="save-cloud-title-input" class="control-label">Nombre del diagrama:</label>
+        <input type="text" id="save-cloud-title-input" class="form-input" maxlength="160" required>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="btn-cancel-save-cloud">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="btn-submit-save-cloud">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Diálogo «Mis diagramas» -->
+  <dialog id="my-diagrams-dialog" class="cloud-dialog cloud-dialog-wide" aria-labelledby="my-diagrams-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="my-diagrams-title" class="dialog-title-text">Mis diagramas</h2>
+        <p class="dialog-subtitle">Abre, actualiza o elimina los diagramas almacenados en tu cuenta.</p>
+      </div>
+      <button type="button" class="btn btn-compact" id="btn-close-my-diagrams" aria-label="Cerrar listado de diagramas">✕</button>
+    </div>
+    <div class="cloud-toolbar-row">
+      <span id="my-diagrams-count">0 diagramas guardados</span>
+      <button type="button" class="btn btn-primary btn-compact" id="btn-new-from-my-diagrams">Nuevo diagrama</button>
+    </div>
+    <div id="my-diagrams-error" class="alert-error" role="alert" hidden></div>
+    <p id="my-diagrams-loading" class="helper-note" hidden>Cargando diagramas…</p>
+    <p id="my-diagrams-empty" class="helper-note" hidden>Aún no tienes diagramas guardados en tu cuenta.</p>
+    <div class="cloud-table-wrap">
+      <table class="cloud-diagrams-table" aria-label="Listado de diagramas guardados">
+        <thead>
+          <tr>
+            <th scope="col">Nombre</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Última modificación</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="my-diagrams-tbody"></tbody>
+      </table>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="btn-refresh-my-diagrams">Actualizar</button>
+      <button type="button" class="btn" id="btn-done-my-diagrams">Cerrar</button>
+    </div>
+  </dialog>
+
+  <!-- Diálogo unificado de confirmación accesible -->
+  <dialog id="confirm-action-dialog" class="cloud-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+    <div class="dialog-header">
+      <h2 id="confirm-dialog-title" class="dialog-title-text">Confirmar acción</h2>
+      <button type="button" class="btn btn-compact" id="btn-close-confirm-dialog" aria-label="Cerrar diálogo de confirmación">✕</button>
+    </div>
+    <p id="confirm-dialog-message" class="confirm-dialog-message"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="btn-cancel-confirm-dialog">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btn-accept-confirm-dialog">Confirmar</button>
+    </div>
+  </dialog>
 
   <script type="module" src="js/main.js"></script>
 </body>

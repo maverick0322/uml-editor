@@ -1,0 +1,19 @@
+{
+  "name": "uml-editor",
+  "version": "1.1.0",
+  "description": "Editor académico de diagramas UML de Casos de Uso y Despliegue con autenticación y persistencia en MongoDB",
+  "type": "module",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test tests/*.test.js",
+    "test:unit": "node --test tests/diagram-model.test.js tests/uml-02-interactions.test.js tests/uml-03-relationships.test.js tests/uml-04-use-case.test.js tests/uml-05-deployment.test.js tests/uml-06-cross-cutting.test.js tests/UML-06-INDEPENDENT-REGRESSIONS.test.js tests/es-module-integrity.test.js tests/uml-07-audit.test.js tests/uml-07-fix-accessibility.test.js tests/frontend-cloud-integration.test.js",
+    "test:server": "node --test tests/server-auth.test.js tests/server-diagrams-security.test.js tests/server-persistence-restart.test.js"
+  },
+  "dependencies": {
+    "mongodb": "^6.16.0"
+  }
+}

@@ -35,11 +35,10 @@ La distribución exacta y el estilo visual pueden ajustarse durante revisiones a
 ## 4. Fuera de alcance
 
 - Diagramas UML distintos de los dos indicados o notaciones no UML.
-- Login, cuentas, sesiones, backend, API propia, base de datos y colaboración en tiempo real.
-- Frameworks de interfaz y bibliotecas prefabricadas de diagramación.
-- Sincronización en la nube, XMI y formatos adicionales de exportación, salvo decisión posterior expresa.
+- Frameworks de interfaz, bibliotecas prefabricadas de diagramación y ORMs/ODMs (como Mongoose).
+- Colaboración en tiempo real, roles/administración, OAuth, MFA, recuperación por correo, XMI y formatos adicionales de exportación.
 
-La ejecución local puede usar un **servidor estático de desarrollo**; eso no significa incorporar un backend al producto.
+> **Nota de evolución (`UML-08`):** En la línea base inicial (`UML-00` a `UML-07`), login, sesiones, backend y base de datos estuvieron fuera de alcance. A partir de la ampliación autorizada en **UML-08** (`DP-06` a `DP-12`), se incorporan cuentas por correo/contraseña, sesiones opacas en cookies `HttpOnly` y persistencia en MongoDB mediante un servidor modular Node.js, manteniendo el modo invitado y el frontend Vanilla sin frameworks.
 
 ## 5. Decisiones de arquitectura
 
